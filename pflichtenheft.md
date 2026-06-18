@@ -1524,6 +1524,81 @@ class UIManager {
 
 ---
 
+### 3.11 Onboarding & Progressive Disclosure
+
+**Zweck:** Spieler schrittweise und ohne Überforderung an die komplexen Systeme heranführen, während die Architektur-Prinzipien (Config-Driven, Separation of Concerns, Testability) erhalten bleiben.
+
+#### 3.11.1 Design-Philosophie
+
+Das Onboarding folgt folgenden Prinzipien:
+
+- **Kein klassisches lineares Tutorial.** Das Spiel verwendet **Progressive Disclosure** und ein **Contextual Help System** statt eines geführten Klick-Tutorials.
+- **Config-Driven.** Alle Meilensteine, Freischaltungen und Help-Texte leben in JSON-Config-Dateien.
+- **Keine Business-Logic in der UI.** Die UI entscheidet **nicht selbst**, welche Elemente sichtbar sind. Sie rendert nur das, was der State vorgibt.
+- **Passend zum Ton.** Texte sind zynisch-unterhaltsam und nie belehrend.
+- **Testbar.** Die Onboarding-Logik muss ohne UI testbar sein.
+
+#### 3.11.2 Progressive Disclosure via Meilensteine
+
+Neue UI-Elemente und Mechaniken werden schrittweise freigeschaltet:
+
+- Nach Runde 1: Embezzlement-Optionen werden sichtbar
+- Nach Runde 2–3: NPC-Panel und Interaktionsmöglichkeiten
+- Nach Runde 5: Erweiterte Event-Optionen und Black Market
+- Später: Komplexere Risiko-Analysen und Langzeit-Strategien
+
+**Technische Umsetzung:**
+- Es wird ein neuer `OnboardingManager` (oder die Logik landet im `GameState` / `GameLoop`) erstellt.
+- Meilensteine werden in einer neuen Config-Datei `config/onboarding.json` definiert.
+- Der aktuelle Fortschritt wird im `GameState` gespeichert (z. B. `unlockedFeatures: string[]`).
+- Die UI fragt bei jedem Render einfach ab, welche Features freigeschaltet sind.
+
+#### 3.11.3 Contextual Help System
+
+Statt aktiver Anleitung gibt es kontextuelle Hilfen:
+
+- **First-Time Tooltips:** Beim ersten Erscheinen einer neuen Mechanik (z. B. Embezzlement-Quote, Audit Risk) erscheint ein einmaliger, gut formulierter Tooltip.
+- **Info-Icons:** Kleine "i"-Buttons neben komplexen Werten (Board Confidence, Corruption Score), die bei Klick einen kurzen, zynischen Erklärungstext zeigen.
+- **Discovery Log:** Nach wichtigen Aktionen oder am Ende einer Runde erscheinen kurze, narrative Einträge im Stil des Spiels (z. B. „Du hast gelernt: Je höher die Unterschlagung, desto reicher du – aber desto unruhiger schläft der Vorstand.“).
+
+Diese Texte leben ebenfalls in `config/ui_text.json` oder einer neuen `help_texts.json`.
+
+#### 3.11.4 Technische Anforderungen
+
+- Die Freischaltungslogik muss **rein datenbasiert** und über den `EventBus` kommunizieren.
+- Es darf **keine direkten DOM-Manipulationen** durch Onboarding-Logik geben.
+- Alle Texte müssen lokalisierbar/configbar sein.
+- Das System muss leicht erweiterbar sein (neue Meilensteine nur per Config hinzufügen).
+
+#### 3.11.5 Vorgeschlagene Config-Struktur (Beispiel)
+
+```json
+{
+  "_schema": "onboarding",
+  "_version": 1,
+  "milestones": [
+    {
+      "id": "unlock_embezzlement",
+      "unlock_after_round": 1,
+      "feature": "embezzlement_slider",
+      "help_text_id": "first_embezzlement"
+    },
+    {
+      "id": "unlock_npcs",
+      "unlock_after_round": 3,
+      "feature": "npc_panel",
+      "help_text_id": "first_npc_interaction"
+    }
+  ],
+  "first_time_help": {
+    "first_embezzlement": "Je höher die Quote, desto mehr Geld fließt auf Ihr privates Konto. Je höher die Quote, desto höher auch das Risiko, dass jemand Fragen stellt.",
+    "first_npc_interaction": "Ihre Manager sind keine Roboter. Sie haben eigene Ambitionen. Manche sind nützlich. Manche sind gefährlich."
+  }
+}
+```
+
+---
+
 ## 4. Test-Strategie
 
 ### 4.1 Test-Organisation
@@ -1855,7 +1930,5 @@ describe('ExampleModule', () => {
   });
 });
 ```
-
----
 
 *Pflichtenheft erstellt für ACME Interstellar Logistics – "Wir dokumentieren, damit andere unser Chaos verstehen können."*
