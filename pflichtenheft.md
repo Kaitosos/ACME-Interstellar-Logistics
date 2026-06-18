@@ -31,6 +31,7 @@ acme-interstellar/
 │   ├── events/                  # Event-System & Trigger-Logik
 │   ├── player/                  # Spieler-State & Progression
 │   ├── ui/                      # Rendering & Interaktion (nur hier DOM!)
+│   ├── onboarding/              # OnboardingManager, Meilensteine & Progressive Disclosure
 │   ├── storage/                 # IndexedDB Wrapper
 │   └── game/                    # Game Loop & Phasen-Orchestration
 ├── tests/                       # Unit-Tests für jedes Modul
@@ -1343,6 +1344,9 @@ class Phase1State {
   get availableShips() {}
   get npcOverview() {}
   get universeSnapshot() {}
+  // Neu: Für Onboarding & Progressive Disclosure
+  get unlockedFeatures() {}      // string[]
+  get contextualHelpQueue() {}   // Array von Help-Einträgen
 }
 
 class Phase2State {
@@ -1351,6 +1355,9 @@ class Phase2State {
   get activeEvents() {}
   get npcThreats() {}
   get globalWarnings() {}
+  // Neu: Für Onboarding & Progressive Disclosure
+  get unlockedFeatures() {}
+  get contextualHelpQueue() {}
 }
 
 class Phase3State {
@@ -1358,6 +1365,9 @@ class Phase3State {
   get internalProblems() {}
   get personalOpportunities() {}
   get eventOptions() {}
+  // Neu: Für Onboarding & Progressive Disclosure
+  get unlockedFeatures() {}
+  get contextualHelpQueue() {}
 }
 
 class RoundResult {
@@ -1454,6 +1464,7 @@ class SaveManager {
 - UI empfängt Daten über den EventBus, nie durch direkten Import.
 - UI sendet Spieler-Aktionen über den EventBus zurück zum GameLoop.
 - Keine Business-Logik im UI-Modul. UI rendert nur.
+- UI verwendet `data-testid` für Tests und `data-action` + Event-Delegation für Interaktionen (siehe 3.10.3). Keine Inline-Event-Handler im generierten HTML.
 
 #### 3.10.2 `UIManager` (Klasse)
 
@@ -1467,34 +1478,65 @@ class UIManager {
   constructor(eventBus, config) {}
 
   /**
-   * Initialisiert alle UI-Komponenten.
+   * Initialisiert alle UI-Komponenten und registriert Event-Listener.
+   * Nutzt Event-Delegation auf data-action Attributen.
    */
   initialize() {}
 
   /**
-   * Rendert den Dashboard-Hauptbildschirm.
+   * Rendert den Dashboard-Hauptbildschirm (Phase 1).
+   * Berücksichtigt freigeschaltete Features aus unlockedFeatures.
    * @param {Phase1State} state
    */
   renderDashboard(state) {}
 
   /**
-   * Rendert die Sternenkarte.
+   * Rendert die interaktive Sternenkarte.
    * @param {Universe} universe
    * @param {Array<Route>} routes
    */
   renderStarMap(universe, routes) {}
 
   /**
-   * Rendert das Prognose-Dokument.
+   * Rendert das Prognose-Dokument (Phase 2).
    * @param {Phase2State} state
    */
   renderForecast(state) {}
 
   /**
-   * Rendert die Entscheidungs-Oberfläche.
+   * Rendert die Entscheidungs-Oberfläche inkl. Event-Optionen (Phase 3).
    * @param {Phase3State} state
    */
   renderDecisions(state) {}
+
+  /**
+   * Zeigt ein Event-Modal mit Optionen (wird aus Phase 3 oder EventEngine getriggert).
+   * @param {ActiveEvent} event
+   */
+  showEventModal(event) {}
+
+  /**
+   * Zeigt einen generischen Bestätigungs-Dialog (für riskante Aktionen).
+   * @param {string} title
+   * @param {string} message
+   * @param {string} confirmLabel
+   * @param {string} cancelLabel
+   */
+  showConfirmationDialog(title, message, confirmLabel, cancelLabel) {}
+
+  /**
+   * Zeigt eine nicht-blockierende Toast-Benachrichtigung.
+   * @param {string} message
+   * @param {'info'|'success'|'warning'|'error'} [type='info']
+   * @param {number} [duration=4000]
+   */
+  showToast(message, type, duration) {}
+
+  /**
+   * Rendert den Start-/Hauptmenü-Bildschirm (New Game, Load Game, etc.).
+   * @param {Array} savesList - Liste aus SaveManager
+   */
+  renderMainMenu(savesList) {}
 
   /**
    * Zeigt Game Over Screen.
@@ -1503,24 +1545,73 @@ class UIManager {
   showGameOver(gameOver) {}
 
   /**
-   * Zeigt Highscore-Screen.
+   * Zeigt Highscore-/Pensions-Screen.
    * @param {RetirementResult} result
    */
   showHighscore(result) {}
 
   /**
-   * Aktualisiert den News-Ticker.
+   * Aktualisiert den persistenten News-Ticker (Header-Bereich).
    * @param {Array<string>} messages
    */
   updateNewsTicker(messages) {}
+
+  /**
+   * Hebt ein First-Time-Feature hervor und zeigt kontextuellen Help-Text (Onboarding).
+   * @param {string} featureId
+   * @param {string} helpTextId
+   */
+  highlightFirstTimeFeature(featureId, helpTextId) {}
 }
 ```
 
 **Test-Anforderungen:**
-- UI-Tests verwenden einen virtuellen DOM oder mocken `document`
+- UI-Tests verwenden einen virtuellen DOM oder mocken `document` (z. B. mit @testing-library/dom + user-event)
 - `renderDashboard()` ohne `initialize()` wirft Fehler
 - Alle gerenderten Elemente haben `data-testid`-Attribute für Tests
 - Keine Memory Leaks bei wiederholtem Rendern
+- `showEventModal()`, `showConfirmationDialog()` und `showToast()` öffnen korrekte DOM-Elemente und feuern erwartete Bus-Events bei Interaktion
+- `highlightFirstTimeFeature()` zeigt Tooltip/Highlight nur beim ersten Mal und markiert es als gesehen
+- Event-Delegation über `data-action` Attribute funktioniert korrekt und emittiert die richtigen `ui:*` Events
+
+---
+
+#### 3.10.3 UI-Komponenten-Architektur & Interaktions-Handling
+
+**Zweck:** Konkrete Umsetzung der UI-Schicht, damit der UIManager nicht zu einem monolithischen "God Object" wird.
+
+**Architektur:**
+- `UIManager` ist die zentrale **Facade** und Orchestrierungsschicht. Sie verwaltet den globalen Layout-Rahmen (Header mit News-Ticker, Phase-Navigation, Footer) und delegiert an kleinere, fokussierte Komponenten.
+- Empfohlene Unter-Komponenten (können als eigene Klassen oder Module in `ui/` umgesetzt werden):
+  - `StarMapComponent` – interaktive Karte mit Pan/Zoom/Tap (Touch + Mouse)
+  - `RouteFormComponent` – Formular zum Planen von Routen (Planet-Auswahl, Schiff, Embezzlement-Quote)
+  - `NPCPanelComponent` – Liste der Manager + Interaktions-Buttons (bribe, sabotage, promote, blackmail)
+  - `EventModalComponent` / `ModalManager` – generisches Modal-System mit Focus-Trap und Escape-Handling
+  - `ToastManager` – nicht-blockierende Toasts (Stacking, Auto-Dismiss)
+  - `ContextualHelpManager` – First-Time-Tooltips, Info-Icons und Discovery Log
+
+**Event-Handling (wichtig!):**
+- `initialize()` richtet **Event-Delegation** auf dem Root-Container oder `document` ein.
+- Interaktive Elemente tragen Attribute wie `data-action="plan-route"`, `data-npc-id="..."`, `data-event-option="bribe_investigator"`.
+- Bei Klick/Submit wird ein entsprechendes Event über den `EventBus` emittiert, z. B.:
+  - `ui:planRoute` { from, to, shipId, embezzlementPercent }
+  - `ui:npcInteract` { npcId, action: 'bribe' | 'sabotage' | ... , params }
+  - `ui:eventOptionChosen` { eventId, optionId }
+  - `ui:retire`, `ui:saveGame`, `ui:loadGame`, `ui:embezzlementChanged`
+- Der `GameLoop` / zuständige Manager hört auf diese Events und reagiert.
+- Keine direkten Methodenaufrufe von UI auf andere Module!
+
+**News-Ticker:**
+- Wird über `updateNewsTicker()` aktualisiert und ist **immer sichtbar** (z. B. als feste Top-Bar oder Side-Panel). Funktioniert in allen Phasen.
+
+**Performance & Partial Updates:**
+- Für häufige Updates (z. B. nach Routen-Planung) sollten Sub-Komponenten eigene partielle DOM-Updates durchführen statt vollständiger Re-Renders des gesamten Dashboards.
+- Schwere Animationen (StarMap) nutzen `requestAnimationFrame`.
+
+**Zugänglichkeit & Mobile (siehe auch 7.4):**
+- Alle interaktiven Elemente sind per Tastatur erreichbar.
+- StarMap unterstützt Touch (Pan, Pinch-Zoom, Tap-to-Select) und Keyboard.
+- Modals haben korrektes Focus-Management und ARIA-Attribute.
 
 ---
 
@@ -1548,10 +1639,11 @@ Neue UI-Elemente und Mechaniken werden schrittweise freigeschaltet:
 - Später: Komplexere Risiko-Analysen und Langzeit-Strategien
 
 **Technische Umsetzung:**
-- Es wird ein neuer `OnboardingManager` (oder die Logik landet im `GameState` / `GameLoop`) erstellt.
-- Meilensteine werden in einer neuen Config-Datei `config/onboarding.json` definiert.
-- Der aktuelle Fortschritt wird im `GameState` gespeichert (z. B. `unlockedFeatures: string[]`).
-- Die UI fragt bei jedem Render einfach ab, welche Features freigeschaltet sind.
+- Es wird ein dedizierter `OnboardingManager` (siehe neuer Abschnitt 3.12) erstellt. Die Logik liegt **nicht** im UI-Modul.
+- Meilensteine werden in `config/onboarding.json` definiert (bereits im Beispiel beschrieben).
+- Der aktuelle Fortschritt wird im `GameState` als `unlockedFeatures: string[]` und `seenHelps: string[]` gespeichert.
+- Die `Phase*State`-Objekte (Phase1/2/3) enthalten diese Informationen zusätzlich, damit `renderDashboard()`, `renderForecast()` etc. korrekt rendern können (z. B. gesperrte Buttons ausblenden oder mit Tooltip versehen).
+- Die UI rendert **ausschließlich** das, was der State vorgibt – keine eigene Entscheidungslogik im UI.
 
 #### 3.11.3 Contextual Help System
 
@@ -1596,6 +1688,76 @@ Diese Texte leben ebenfalls in `config/ui_text.json` oder einer neuen `help_text
   }
 }
 ```
+
+---
+
+### 3.12 `OnboardingManager` (Klasse)
+
+**Zweck:** Zentrale, testbare Logik für Progressive Disclosure und kontextuelle Hilfe. Vollständig unabhängig von der UI.
+
+**Interface:**
+```javascript
+class OnboardingManager {
+  /**
+   * @param {GameState} state
+   * @param {ConfigRegistry} config
+   * @param {EventBus} eventBus
+   */
+  constructor(state, config, eventBus) {}
+
+  /**
+   * Prüft nach jeder Runde, ob neue Meilensteine erreicht wurden und schaltet Features frei.
+   * Feuert bei neuen Freischaltungen `onboarding:featureUnlocked` Events.
+   * @param {number} currentRound
+   * @returns {Array<string>} neu freigeschaltete Feature-IDs
+   */
+  checkAndUnlockMilestones(currentRound) {}
+
+  /**
+   * Gibt alle aktuell freigeschalteten Features zurück.
+   * @returns {string[]}
+   */
+  getUnlockedFeatures() {}
+
+  /**
+   * Markiert einen kontextuellen Help-Text als "gesehen" (für First-Time Tooltips).
+   * @param {string} featureId
+   */
+  markHelpAsSeen(featureId) {}
+
+  /**
+   * Holt den Help-Text für ein Feature (aus Config).
+   * @param {string} featureId
+   * @returns {string|null}
+   */
+  getContextualHelp(featureId) {}
+
+  /**
+   * Fügt einen Eintrag zum Discovery Log hinzu (nach wichtigen Aktionen).
+   * @param {string} logEntry
+   */
+  addDiscoveryLogEntry(logEntry) {}
+
+  /**
+   * Gibt die letzten Discovery-Log-Einträge zurück (für Anzeige in UI).
+   * @param {number} [limit=5]
+   * @returns {string[]}
+   */
+  getRecentDiscoveryLog(limit) {}
+}
+```
+
+**Test-Anforderungen:**
+- `checkAndUnlockMilestones(round)` schaltet Features exakt nach den in `onboarding.json` definierten Runden frei.
+- `getUnlockedFeatures()` gibt deterministische, sortierte Liste zurück.
+- Events werden korrekt über den Bus emittiert.
+- Logik ist komplett ohne DOM testbar.
+
+**Integration:**
+- Wird im `GameLoop` nach `endPhase3()` / Runden-Abschluss aufgerufen.
+- `GameState` enthält die Felder `unlockedFeatures` und `seenHelps`.
+- Die PhaseStates geben diese Information an die Render-Methoden des `UIManager` weiter.
+- UI hört auf `onboarding:featureUnlocked` und kann dann `highlightFirstTimeFeature()` aufrufen.
 
 ---
 
@@ -1808,6 +1970,34 @@ Eine separate Markdown-Datei `docs/EXTENDING.md` beschreibt:
 - Mobile: iOS Safari 14+, Chrome Android 90+
 - Offline-fähig: Service Worker für Caching (optional Post-MVP)
 
+### 7.4 UI/UX, Accessibility & Mobile
+
+**Ziel:** Das Spiel soll auf Desktop und Mobile gleichermaßen gut spielbar sein und modernen Barrierefreiheits-Standards entsprechen.
+
+**Anforderungen:**
+- **Accessibility (WCAG 2.2 AA angestrebt):**
+  - Alle interaktiven Elemente (Buttons, Links, StarMap-Interaktionen) sind per Tastatur vollständig bedienbar.
+  - Modals haben korrektes Focus-Trapping, `aria-modal` und `role="dialog"`.
+  - Wichtige Werte (Board Confidence, Audit Risk, etc.) haben `aria-describedby` oder Info-Icons mit erklärendem Text.
+  - Farbkontraste erfüllen mindestens AA-Standard (auch im Dark-Theme des Spiels).
+  - Screenreader-taugliche Labels für alle dynamisch erzeugten Elemente (`aria-label`, `aria-live` für Toasts und News-Ticker).
+
+- **Responsive & Mobile:**
+  - Mobile-First CSS (Touch-Ziele mind. 44×44 px).
+  - StarMap unterstützt Touch-Gesten: Pan, Pinch-to-Zoom, Tap-to-Select Planet/Route.
+  - Keine Hover-only Interaktionen – alle wichtigen Aktionen haben auch Tap/Click-Äquivalente.
+  - Phasen-Navigation und wichtige Buttons bleiben bei kleinem Viewport gut erreichbar (z. B. Sticky Footer oder Bottom-Sheet für Aktionen).
+
+- **Performance & UX:**
+  - Renders und schwere Berechnungen (StarMap) nutzen `requestAnimationFrame` und sind auf 60 FPS ausgelegt.
+  - Partielle DOM-Updates wo möglich (siehe 3.10.3).
+  - Visuelles Feedback bei allen Aktionen (Loading States, Success-Toasts, Error-States).
+  - Keine Layout-Shifts durch dynamisches Ein-/Ausblenden von Onboarding-Elementen (Platzhalter oder sanfte Transitions).
+
+- **i18n-Readiness:**
+  - Keine Hardcoded UI-Strings im JavaScript. Alle Texte kommen aus `ui_text.json` (oder Erweiterungen davon).
+  - Platzhalter für zukünftige Lokalisierung sind bereits in der Architektur vorgesehen.
+
 ---
 
 ## 8. Anhang: Beispiel-Implementierung
@@ -1930,5 +2120,3 @@ describe('ExampleModule', () => {
   });
 });
 ```
-
-*Pflichtenheft erstellt für ACME Interstellar Logistics – "Wir dokumentieren, damit andere unser Chaos verstehen können."*
