@@ -1,0 +1,41 @@
+{
+  "_schema": "training_module",
+  "_version": 1,
+  "_description": "Corporate Training Modules – mehrseitige Pflichtschulungen mit zynischem Ton. Können Bilder haben (in assets/training/).",
+  "modules": {
+    "module_embezzlement_basics": {
+      "title": "Pflichtschulung 12-A: 'Effiziente Ressourcenallokation & Persönliche Optimierung'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nab sofort können Sie eine 'Optimierungsquote' pro Route festlegen. Dies erhöht Ihren persönlichen Verdienst erheblich. Der Vorstand sieht dies als Beitrag zur Effizienzsteigerung.\n\nWichtig: Je höher die Quote, desto höher das Audit-Risiko. Aber das wussten Sie bereits.",
+          "image": null
+        },
+        {
+          "text": "Denken Sie immer daran: Was der Firma gehört, gehört der Firma. Was Sie 'optimieren', gehört Ihnen – bis jemand es merkt.\n\nDer Vorstand gratuliert zu Ihrer Weiterbildung. Bitte unterschreiben Sie das Formular.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 1
+      }
+    },
+    "module_personal_synergies": {
+      "title": "Pflichtschulung 47-C: 'Persönliche Synergien & Risikomanagement bei Führungskräften'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nIn Ausnahmefällen kann es vorkommen, dass 'vertrauliche Abstimmungen' mit Führungskräften anderer Abteilungen oder Fraktionen notwendig werden. Diese 'Team-Building-Maßnahmen' können zu besseren Konditionen führen.\n\nACME toleriert dies – solange es diskret bleibt und keine 'persönlichen Herausforderungen' entstehen.",
+          "image": null
+        },
+        {
+          "text": "Risiko: Eine aufgedeckte 'Synergie' kann zu einem 'Reputations-Event' führen. Der Vorstand ist allergisch gegen peinliche Vorfälle.\n\nNutzen Sie diese Option mit Bedacht. Oder lassen Sie es. Der Vorstand beobachtet Sie sowieso.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 6
+      }
+    }
+  }
+}
