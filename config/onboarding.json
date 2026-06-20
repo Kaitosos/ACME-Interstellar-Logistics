@@ -1,0 +1,41 @@
+{
+  "_schema": "onboarding",
+  "_version": 1,
+  "_description": "Meilensteine für Progressive Disclosure. Neue Features werden nach Runden oder Bedingungen freigeschaltet. Wird von OnboardingManager genutzt.",
+  "milestones": [
+    {
+      "id": "unlock_embezzlement",
+      "unlock_after_round": 1,
+      "feature": "embezzlement_slider",
+      "help_text_id": "first_embezzlement",
+      "training_module_id": "module_embezzlement_basics"
+    },
+    {
+      "id": "unlock_npcs",
+      "unlock_after_round": 2,
+      "feature": "npc_panel",
+      "help_text_id": "first_npc_interaction",
+      "training_module_id": "module_npc_management"
+    },
+    {
+      "id": "unlock_blackmarket",
+      "unlock_after_round": 4,
+      "feature": "black_market_option",
+      "help_text_id": "first_blackmarket",
+      "training_module_id": "module_blackmarket_strategies"
+    },
+    {
+      "id": "unlock_seduce",
+      "unlock_after_round": 6,
+      "feature": "seduce_action",
+      "help_text_id": "first_seduce",
+      "training_module_id": "module_personal_synergies"
+    }
+  ],
+  "first_time_help": {
+    "first_embezzlement": "Je höher die Quote, desto mehr Geld fließt auf Ihr privates Konto. Je höher die Quote, desto höher auch das Risiko, dass jemand Fragen stellt. Der Vorstand nennt es 'Effizienz'.",
+    "first_npc_interaction": "Ihre Manager sind keine Roboter. Sie haben eigene Ambitionen. Manche sind nützlich. Manche sind gefährlich. Und manche sind... verführbar.",
+    "first_blackmarket": "Der Schwarzmarkt ist profitabler – aber riskanter. Und 'riskanter' bedeutet bei ACME: mehr Möglichkeiten für 'persönliche Optimierung'.",
+    "first_seduce": "Manchmal muss man 'persönliche Synergien' nutzen. Aber Affären haben Konsequenzen – persönliche und karrieretechnische. Der Vorstand hasst peinliche Vorfälle."
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "_schema": "planet_type",
+  "_version": 1,
+  "_description": "Alle verfügbaren Planeten-Typen. Jeder hat government_type, base stats und flavor.",
+  "entries": [
+    {
+      "id": "neo_tokyo",
+      "name": "Neo-Tokyo",
+      "description": "Ein riesiger korporativer Stadtplanet. Steuern sind hoch, aber der Markt ist unermesslich. Hier regieren die Konzerne mit eiserner Faust und teuren Anzügen.",
+      "government_type": "corporatocracy",
+      "base_influence": 85,
+      "base_market_size": 95,
+      "corruption_level": 78,
+      "stability": 62,
+      "tax_rate": 0.28,
+      "special_rules": ["high_taxes", "bribery_standard", "blackmarket_protected"],
+      "has_blackmarket": true,
+      "flavor_text": {
+        "discovered": "Willkommen in Neo-Tokyo. Bringen Sie Credits. Viele Credits. Und vergessen Sie nicht: Der Vorstand beobachtet Sie.",
+        "trouble": "Die Steuerbehörde von Neo-Tokyo hat Ihre Bücher angefordert. Das ist nie gut. Nie.",
+        "revolution": "Die Neon-Lichter flackern. Die Konzerne zittern. Aber nicht lange."
+      }
+    },
+    {
+      "id": "freihafen_7",
+      "name": "Freihafen-7",
+      "description": "Keine Regierung, keine Steuern, keine Garantien. Anarchie im All. Hier zählt nur die Waffe und der Preis.",
+      "government_type": "anarchy",
+      "base_influence": 22,
+      "base_market_size": 58,
+      "corruption_level": 94,
+      "stability": 18,
+      "tax_rate": 0.00,
+      "special_rules": ["no_taxes", "pirate_heaven", "no_protection"],
+      "has_blackmarket": true,
+      "flavor_text": {
+        "discovered": "Freihafen-7. Hier gibt es keine Gesetze, nur Gewehre und profitable Missverständnisse.",
+        "trouble": "Piraten haben Ihre Route überfallen. Wer hätte das gedacht? Ach ja, jeder.",
+        "revolution": "Eine neue Gang übernimmt den Hafen. Geschäft wie üblich. Nur mit mehr Leichen."
+      }
+    },
+    {
+      "id": "elysium_prime",
+      "name": "Elysium Prime",
+      "description": "Ein 'perfekter' Demokratie-Planet. Alles ist transparent – bis man genauer hinschaut. Hohe Steuern, hohe Moral, hohe Heuchelei.",
+      "government_type": "democracy",
+      "base_influence": 65,
+      "base_market_size": 72,
+      "corruption_level": 45,
+      "stability": 78,
+      "tax_rate": 0.22,
+      "special_rules": ["high_transparency", "whistleblower_risk", "media_scrutiny"],
+      "has_blackmarket": false,
+      "flavor_text": {
+        "discovered": "Elysium Prime. Hier atmet man frische Luft und lügt sich selbst in den Schlaf.",
+        "trouble": "Ein Whistleblower hat Dokumente geleakt. Ihre Dokumente. Peinlich.",
+        "revolution": "Wahlen stehen an. Die Kandidaten versprechen alles. Sie halten nichts."
+      }
+    },
+    {
+      "id": "kessel_rim",
+      "name": "Kessel Rim",
+      "description": "Ein abgelegener Bergbau-Planet mit hoher Militärpräsenz. Rohstoffe billig, aber gefährlich. Perfekt für riskante Geschäfte.",
+      "government_type": "military_dictatorship",
+      "base_influence": 40,
+      "base_market_size": 48,
+      "corruption_level": 65,
+      "stability": 55,
+      "tax_rate": 0.15,
+      "special_rules": ["military_presence", "resource_bonuses", "strict_law"],
+      "has_blackmarket": true,
+      "flavor_text": {
+        "discovered": "Kessel Rim. Hier riecht es nach Schweiß, Treibstoff und unterdrückten Gewerkschaften.",
+        "trouble": "Das Militär hat Ihre Fracht 'beschlagnahmt'. Für 'Sicherheitsgründe'.",
+        "revolution": "Die Garnison rebelliert. Plötzlich sind Rohstoffe sehr günstig – oder sehr teuer."
+      }
+    }
+  ]
+}

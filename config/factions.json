@@ -1,0 +1,79 @@
+{
+  "_schema": "faction",
+  "_version": 1,
+  "_description": "Fraktionen auf Planeten. attitude_xxx beeinflusst Formeln und Events. profit_modifier und risk_modifier für Black Market / Deals.",
+  "entries": [
+    {
+      "id": "yakuza_neo_tokyo",
+      "name": "Die Yakuza von Neo-Tokyo",
+      "description": "Organisiertes Verbrechen mit Business-Casual. Sehr professionell, sehr gefährlich. Sie lächeln nie.",
+      "typical_governments": ["corporatocracy", "anarchy"],
+      "attitude_trade": "friendly",
+      "attitude_blackmarket": "very_friendly",
+      "attitude_bribery": "neutral",
+      "attitude_military": "hostile",
+      "special_deals": ["protection_racket", "laundering_service", "discreet_transport"],
+      "power_base": 72,
+      "profit_modifier": 1.18,
+      "risk_modifier": 0.82,
+      "flavor_text": {
+        "contact": "Die Yakuza schicken einen Mann im teuren Anzug. Er lächelt nicht. Das ist das Lächeln.",
+        "deal": "'Geschäft ist Geschäft', sagt er. Sie wissen, dass er lügt. Aber es ist ein gutes Geschäft."
+      }
+    },
+    {
+      "id": "triad_freihafen",
+      "name": "Die Triaden von Freihafen-7",
+      "description": "Klassische Triaden-Struktur auf dem anarchischen Hafen. Kontrollieren Drogen, Waffen und 'logistische Lösungen'.",
+      "typical_governments": ["anarchy"],
+      "attitude_trade": "neutral",
+      "attitude_blackmarket": "very_friendly",
+      "attitude_bribery": "friendly",
+      "attitude_military": "hostile",
+      "special_deals": ["smuggling_route", "enforcer_services", "info_brokerage"],
+      "power_base": 65,
+      "profit_modifier": 1.25,
+      "risk_modifier": 0.78,
+      "flavor_text": {
+        "contact": "Ein älterer Herr mit goldenen Zähnen und einem silbernen Koffer. Er nickt höflich.",
+        "deal": "Er öffnet den Koffer. Darin: Möglichkeiten. Und Konsequenzen."
+      }
+    },
+    {
+      "id": "corporate_lobby_elysium",
+      "name": "Corporate Lobby von Elysium Prime",
+      "description": "Offiziell 'Interessenvertretung der Wirtschaft'. Inoffiziell: Die eigentliche Regierung.",
+      "typical_governments": ["democracy", "corporatocracy"],
+      "attitude_trade": "friendly",
+      "attitude_blackmarket": "neutral",
+      "attitude_bribery": "very_friendly",
+      "attitude_military": "neutral",
+      "special_deals": ["regulatory_favors", "media_influence", "tax_optimization"],
+      "power_base": 58,
+      "profit_modifier": 1.08,
+      "risk_modifier": 1.05,
+      "flavor_text": {
+        "contact": "Eine Frau in einem makellosen Hosenanzug. Ihr Lächeln ist wie eine Bilanz – ausgeglichen und kalt.",
+        "deal": "'Wir verstehen uns', sagt sie. Und Sie verstehen: Das war keine Frage."
+      }
+    },
+    {
+      "id": "kessel_military_command",
+      "name": "Militärkommando Kessel Rim",
+      "description": "Die Generäle und ihre 'Berater'. Hier zählt nur Disziplin und der richtige Preis für 'Sicherheit'.",
+      "typical_governments": ["military_dictatorship"],
+      "attitude_trade": "neutral",
+      "attitude_blackmarket": "hostile",
+      "attitude_bribery": "friendly",
+      "attitude_military": "very_friendly",
+      "special_deals": ["arms_contract", "escort_duty", "base_access"],
+      "power_base": 80,
+      "profit_modifier": 0.95,
+      "risk_modifier": 0.9,
+      "flavor_text": {
+        "contact": "Ein General mit zu vielen Orden und zu wenig Geduld. Er mustert Sie wie eine neue Rekrutin.",
+        "deal": "'Patriotismus hat seinen Preis', murmelt er. 'Aber für Sie machen wir einen Sonderpreis.'"
+      }
+    }
+  ]
+}

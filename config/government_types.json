@@ -1,0 +1,59 @@
+{
+  "_schema": "government_type",
+  "_version": 1,
+  "_description": "Regierungstypen und ihre systemischen Modifier. Beeinflussen Events, Steuern und Black Market Schutz.",
+  "entries": [
+    {
+      "id": "corporatocracy",
+      "name": "Korporatokratie",
+      "description": "Von Konzernen geführt, für Konzerne. Bestechung ist Standardverfahren. Der Vorstand ist der Staat.",
+      "modifiers": {
+        "tax_rate_base": 0.25,
+        "bribery_cost_multiplier": 0.55,
+        "audit_sensitivity": 0.35,
+        "blackmarket_protection": 0.75
+      },
+      "possible_events": ["tax_audit", "corporate_takeover", "insider_trading_scandal", "executive_affair_leak"],
+      "flavor_prefix": "Der Vorstand von"
+    },
+    {
+      "id": "anarchy",
+      "name": "Anarchie",
+      "description": "Keine Regierung, nur Macht. Piraten, Gangs und 'freie Unternehmer'. Hier gilt das Recht des Stärkeren – oder des Reicheren.",
+      "modifiers": {
+        "tax_rate_base": 0.00,
+        "bribery_cost_multiplier": 0.3,
+        "audit_sensitivity": 0.1,
+        "blackmarket_protection": 0.95
+      },
+      "possible_events": ["pirate_raid", "gang_war", "blackmarket_takeover", "hostage_situation"],
+      "flavor_prefix": "Die herrschende Gang von"
+    },
+    {
+      "id": "democracy",
+      "name": "Demokratie",
+      "description": "Transparent, langsam, nervig. Korruption ist möglich, aber riskant. Die Öffentlichkeit liebt Skandale.",
+      "modifiers": {
+        "tax_rate_base": 0.18,
+        "bribery_cost_multiplier": 1.8,
+        "audit_sensitivity": 0.75,
+        "blackmarket_protection": 0.25
+      },
+      "possible_events": ["election_interference", "media_scandal", "whistleblower_protection", "parliamentary_inquiry"],
+      "flavor_prefix": "Das Parlament von"
+    },
+    {
+      "id": "military_dictatorship",
+      "name": "Militärdiktatur",
+      "description": "Ordnung durch Stiefel. Hohe Stabilität, aber wehe dem, der die Generäle verärgert. Militärdeals sind profitabel, aber sichtbar.",
+      "modifiers": {
+        "tax_rate_base": 0.12,
+        "bribery_cost_multiplier": 0.9,
+        "audit_sensitivity": 0.5,
+        "blackmarket_protection": 0.4
+      },
+      "possible_events": ["military_coup", "arms_deal_scandal", "deserter_incident", "base_lockdown"],
+      "flavor_prefix": "Das Oberkommando von"
+    }
+  ]
+}
