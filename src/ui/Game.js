@@ -112,7 +112,6 @@ export class Game {
         this._advanceToNextPhaseOrEnd();
       } else if (action === 'goto-phase') {
         const targetPhase = parseInt(actionEl.dataset.phase);
-        // P1 Fix #14: Prevent invalid phase changes
         if (this._isValidPhaseTransition(targetPhase)) {
           this._switchPhase(targetPhase);
         } else {
@@ -124,6 +123,10 @@ export class Game {
         const shipId = actionEl.dataset.shipId;
         this.selectedShipForSell = shipId;
         this._sellSelectedShip();
+      } else if (action === 'cancel-route') {
+        // P2 Fix #15: Cancel route from hangar
+        const shipId = actionEl.dataset.shipId;
+        this._cancelRouteForShip(shipId);
       } else if (action === 'confirm-phase2') {
         this._switchPhase(3);
       } else if (action === 'end-phase3') {
@@ -149,13 +152,9 @@ export class Game {
     if (targetSel) targetSel.addEventListener('change', () => this._updateRoutePreview());
   }
 
-  /**
-   * P1 Fix #14: Validates if a phase transition is allowed.
-   * Only allows logical forward steps or reset after round end.
-   */
   _isValidPhaseTransition(targetPhase) {
     if (targetPhase === this.currentPhase + 1) return true;
-    if (this.currentPhase === 3 && targetPhase === 1) return true; // reset after round end
+    if (this.currentPhase === 3 && targetPhase === 1) return true;
     return false;
   }
 
@@ -363,15 +362,24 @@ export class Game {
 
     this.state.ownedShips.forEach(ship => {
       const def = this.config.getEntry('ships', ship.configId) || {};
-      const isIdle = !ship.currentRouteId;
+      const isOnRoute = !!ship.currentRouteId;
       const el = document.createElement('div');
       el.className = 'ship-card';
+
+      let actionButton = '';
+      if (isOnRoute) {
+        actionButton = `<button data-action="cancel-route" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px; background:#ff9f1c; color:#111;">Route abbrechen</button>`;
+      } else {
+        actionButton = `<button data-action="sell-ship" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px;">Verkaufen</button>`;
+      }
+
       el.innerHTML = `
         <strong>${def.name || ship.configId}</strong> <span style="float:right; font-size:11px; opacity:0.7;">Alter: ${ship.age || 0}</span><br>
         <span style="font-size:12px;">Cargo: ${def.cargo_capacity || '?'} | Mil: ${def.military_power || '?'}</span><br>
-        <span style="font-size:12px; color:${isIdle ? '#00d68f' : '#ff9f1c'};">${isIdle ? 'Idle' : 'Auf Route'}</span>
-        ${isIdle ? `<button data-action="sell-ship" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px;">Verkaufen</button>` : ''}
+        <span style="font-size:12px; color:${isOnRoute ? '#ff9f1c' : '#00d68f'};">${isOnRoute ? 'Auf Route' : 'Idle'}</span>
+        ${actionButton}
       `;
+
       el.onclick = () => {
         this.selectedShipForSell = ship.id;
         document.querySelectorAll('.ship-card').forEach(c => c.style.border = '1px solid #2a303d');
@@ -591,6 +599,28 @@ export class Game {
     this._showToast(`Schiff verkauft für ${sellPrice.toLocaleString()} Cr.`, 'success');
     this.renderAll();
     this._updateHUD();
+  }
+
+  /**
+   * P2 Fix #15: Cancel a route for a specific ship
+   */
+  _cancelRouteForShip(shipId) {
+    const ship = this.state.ownedShips.find(s => s.id === shipId);
+    if (!ship || !ship.currentRouteId) {
+      this._showToast('Kein Schiff auf Route gefunden.', 'warning');
+      return;
+    }
+
+    const routeId = ship.currentRouteId;
+    const success = this.gameLoop.routeManager.cancelRoute(routeId);
+
+    if (success) {
+      this._showToast('Route erfolgreich abgebrochen. Schiff ist wieder im Hangar.', 'success');
+      this.renderAll();
+      this._updateHUD();
+    } else {
+      this._showToast('Fehler beim Abbrechen der Route.', 'error');
+    }
   }
 
   _advanceToNextPhaseOrEnd() {
