@@ -1,0 +1,210 @@
+{
+  "_schema": "event",
+  "_version": 1,
+  "_description": "Zentrales Event-Archiv. JEDES Event hier. Trigger conditions nutzen Metriken wie blackmarket_deals_with_faction, story_tags, corruption_score, board_confidence etc. Risk Rolls nutzen SeededRNG.",
+  "entries": [
+    {
+      "id": "event_tax_audit_neo_tokyo",
+      "title": "Die Steuerfahnder von Neo-Tokyo",
+      "category": "planet_specific",
+      "severity": "high",
+      "flavor_text": "Die Regierung von Neo-Tokyo hat Ihre Finanzunterlagen angefordert. Ihr Accountant ist seit gestern verschwunden. Das ist kein gutes Zeichen. Überhaupt nicht.",
+      "trigger_conditions": {
+        "planet_id": "neo_tokyo",
+        "blackmarket_rounds_consecutive_min": 4,
+        "audit_risk_min": 35
+      },
+      "immediate_effects": {
+        "audit_risk": 18,
+        "planet_reputation": -12
+      },
+      "options": [
+        {
+          "id": "cooperate",
+          "label": "Offiziell kooperieren",
+          "description": "Zahlen Sie die Strafe und akzeptieren Sie die Konsequenzen. Der Vorstand liebt Transparenz – bei anderen.",
+          "requirements": {
+            "company_capital_min": 180000
+          },
+          "costs": {
+            "company_capital": 180000
+          },
+          "effects": {
+            "company_reputation": 6,
+            "planet_routes_locked": 2,
+            "board_confidence": 4
+          },
+          "risk_roll": null,
+          "flavor_result": "Sie zahlen die Strafe. Der Vorstand applaudiert Ihrer 'Transparenz'. Ihre persönlichen Konten bleiben – diesmal – unberührt. Aber man merkt sich das."
+        },
+        {
+          "id": "bribe_investigator",
+          "label": "Den Ermittler bestechen",
+          "description": "Jeder hat einen Preis. Hoffentlich auch dieser Ermittler. Sonst wird es teuer – für Sie.",
+          "requirements": {
+            "player_corruption_score_min": 18
+          },
+          "costs": {
+            "player_wealth": 95000
+          },
+          "effects": {
+            "corruption_score": 12,
+            "planet_corruption_level": 6
+          },
+          "risk_roll": {
+            "description": "Der Ermittler könnte ehrlich sein... oder einfach nur teurer.",
+            "success_chance": 0.68,
+            "success_effects": {
+              "audit_risk": -22,
+              "flavor": "Der Ermittler nimmt das Geld. Er lächelt zum ersten Mal. Die Akte wird 'verlegt'. Fürs Erste."
+            },
+            "failure_effects": {
+              "audit_risk": 55,
+              "game_over_chance": 0.25,
+              "game_over_type": "prison",
+              "flavor": "Der Ermittler ist ehrlich. Er zeigt Ihnen seine Abzeichen. Dann zeigt er Ihnen Handschellen. Der Vorstand schickt Blumen."
+            }
+          }
+        },
+        {
+          "id": "eliminate_investigator",
+          "label": "Ermittler 'verschwinden' lassen",
+          "description": "Direkt, teuer, effektiv. Aber nicht ohne Spuren. Und Spuren haben Konsequenzen – persönliche.",
+          "requirements": {
+            "company_military_min": 35
+          },
+          "costs": {
+            "player_wealth": 48000,
+            "company_military": 12
+          },
+          "effects": {
+            "company_reputation": -28,
+            "audit_risk": -38
+          },
+          "risk_roll": {
+            "description": "Wenn es schiefgeht, ist das ein Mordfall. Und Mordfälle haben Akten.",
+            "success_chance": 0.82,
+            "success_effects": {
+              "flavor": "Der Ermittler ist verschwunden. Neo-Tokyo hat viele Abgründe. Manche tiefer als andere."
+            },
+            "failure_effects": {
+              "game_over_chance": 0.75,
+              "game_over_type": "prison",
+              "scandal_type": "personal_scandal",
+              "flavor": "Der Ermittler hatte einen Bodyguard. Der Bodyguard hatte eine Kamera. Sie hatten einen Anwalt. Und jetzt haben Sie ein Problem – ein sehr persönliches."
+            }
+          }
+        },
+        {
+          "id": "abandon_planet",
+          "label": "Planet verlassen",
+          "description": "Manchmal ist der beste Deal der, den man nicht macht. Der Vorstand wird fragen, warum der Umsatz sinkt.",
+          "requirements": null,
+          "costs": {
+            "route_cancellation_penalty": 0.45
+          },
+          "effects": {
+            "all_routes_to_planet_cancelled": true,
+            "company_capital": -42000,
+            "board_confidence": -8
+          },
+          "risk_roll": null,
+          "flavor_result": "Sie ziehen sich zurück. Neo-Tokyo vergisst Sie schnell. Der Vorstand fragt, warum der Umsatz sinkt. Sie erfinden eine Geschichte. Er glaubt sie nicht."
+        }
+      ],
+      "delayed_effects": []
+    },
+    {
+      "id": "event_blackmarket_too_many_deals",
+      "title": "Der Schwarzmarkt wird unruhig",
+      "category": "blackmarket",
+      "severity": "medium",
+      "flavor_text": "Die Yakuza auf Neo-Tokyo haben bemerkt, dass du in letzter Zeit sehr häufig mit ihnen Geschäfte machst. Das gefällt nicht jedem in der Organisation. Manche Dinge sollte man nicht übertreiben.",
+      "trigger_conditions": {
+        "blackmarket_deals_with_faction_min": { "faction_id": "yakuza_neo_tokyo", "value": 6 }
+      },
+      "immediate_effects": {
+        "blackmarket_risk_level": 15
+      },
+      "options": [
+        {
+          "id": "pay_respect",
+          "label": "Einen 'Respektbeitrag' leisten",
+          "description": "Manchmal muss man investieren, um weiter investieren zu dürfen.",
+          "costs": { "company_capital": 68000 },
+          "effects": { "blackmarket_risk_level": -12, "faction_relation_yakuza_neo_tokyo": 8 },
+          "flavor_result": "Die Yakuza nehmen das Geld dankend an. Fürs Erste. Aber sie merken sich Gesichter."
+        },
+        {
+          "id": "ignore_warning",
+          "label": "Die Warnung ignorieren",
+          "description": "Manche Dinge sollte man nicht ignorieren. Aber Sie sind kein 'manche'.",
+          "effects": { "set_story_tag": "yakuza_warning_ignored", "blackmarket_risk_level": 8 },
+          "flavor_result": "Manche Dinge sollte man nicht ignorieren. Aber jetzt ist es zu spät für Bedauern."
+        }
+      ]
+    },
+    {
+      "id": "event_personal_scandal_rumor",
+      "title": "Gerüchte über private 'Synergien'",
+      "category": "personal",
+      "severity": "high",
+      "flavor_text": "Im Büro flüstert man sich zu, dass Sie 'sehr enge Beziehungen' zu bestimmten Führungskräften pflegen. Der Vorstand hasst es, wenn private Angelegenheiten die Firma betreffen. Besonders wenn sie peinlich werden könnten.",
+      "trigger_conditions": {
+        "active_affairs_count_min": 1,
+        "corruption_score_min": 25,
+        "rounds_since_last_affair_max": 4
+      },
+      "immediate_effects": {
+        "personal_reputation": -8,
+        "board_confidence": -6
+      },
+      "options": [
+        {
+          "id": "deny_everything",
+          "label": "Alles abstreiten",
+          "description": "Standardprozedur. Funktioniert – bis es nicht mehr funktioniert.",
+          "effects": { "personal_reputation": 3, "corruption_score": 4 },
+          "flavor_result": "Sie streiten alles ab. Die Gerüchte verstummen. Fürs Erste. Aber Akten werden geführt."
+        },
+        {
+          "id": "lean_into_it",
+          "label": "Die Gerüchte für sich nutzen",
+          "description": "Manchmal ist der beste Schutz die beste Verteidigung – oder die beste Erpressung.",
+          "effects": { "set_story_tag": "rumor_weaponized", "corruption_score": 9 },
+          "flavor_result": "Sie lassen durchblicken, dass Sie Beweise haben. Plötzlich sind alle sehr diskret. Aber das Schweigen hat einen Preis."
+        }
+      ]
+    },
+    {
+      "id": "event_npc_rival_sabotage",
+      "title": "Ein Rivale macht Ernst",
+      "category": "internal_politics",
+      "severity": "medium",
+      "flavor_text": "Einer Ihrer ehrgeizigen Manager hat Beweise für 'Unregelmäßigkeiten' gesammelt. Er bietet Ihnen einen 'Deal' an: Rücktritt oder Skandal. Typisch für die Karriereleiter bei ACME.",
+      "trigger_conditions": {
+        "rival_exists": true,
+        "board_confidence_max": 45
+      },
+      "immediate_effects": {},
+      "options": [
+        {
+          "id": "bribe_rival",
+          "label": "Den Rivalen bestechen",
+          "description": "Geld löst viele Probleme. Manchmal auch dieses.",
+          "costs": { "player_wealth": 75000 },
+          "effects": { "npc_loyalty_increase": 15, "board_confidence": -4 },
+          "flavor_result": "Der Rivale nimmt das Geld. Und wartet auf die nächste Gelegenheit. So funktioniert die Firma."
+        },
+        {
+          "id": "expose_rival_first",
+          "label": "Den Rivalen zuerst entlarven",
+          "description": "Der Beste Angriff ist die beste Verteidigung. Besonders wenn man Beweise hat.",
+          "requirements": { "dirt_on_rival_min": 25 },
+          "effects": { "rival_demoted": true, "board_confidence": 8, "company_reputation": -6 },
+          "flavor_result": "Der Rivale wird versetzt. Auf einen Eisplaneten. Sie haben gewonnen – diesmal. Aber die Firma vergisst nie."
+        }
+      ]
+    }
+  ]
+}
