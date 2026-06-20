@@ -62,9 +62,8 @@ export class GameLoop {
     };
   }
 
-  endPhase3(decisions = []) {
+  endPhase3(executedEventResults = []) {
     const routeResults = this.routeManager.executeAllRoutes();
-    const eventResults = [];
     this.state.advanceRound();
 
     this.state.ownedShips.forEach(ship => {
@@ -78,7 +77,7 @@ export class GameLoop {
     const roundResult = {
       roundNumber: this.state.round,
       financialResults: routeResults,
-      triggeredEvents: eventResults,
+      triggeredEvents: executedEventResults,  // Fixed: now populated from actual executions in Phase 3
       npcActions: [],
       gameOver: goCheck
     };
