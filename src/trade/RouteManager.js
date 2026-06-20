@@ -32,7 +32,8 @@ export class RouteManager {
       status: 'active',
       activeRounds: 0,
       travelProgress: 0,
-      lastProfit: 0
+      lastProfit: 0,
+      embezzlementPercent: embezzlementPercent   // P0 Fix #3: now persisted on the route object
     };
 
     this.state.tradeRoutes.push(route);
