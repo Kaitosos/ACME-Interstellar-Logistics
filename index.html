@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACME Interstellar Logistics • v3.0</title>
+  <style>
+    :root {
+      --bg-primary: #0f1117;
+      --bg-secondary: #181c24;
+      --bg-card: #1f242e;
+      --text-primary: #e6e8ed;
+      --text-secondary: #a8b0c0;
+      --accent-neon: #00f0ff;
+      --accent-warning: #ff9f1c;
+      --accent-danger: #ff3b5c;
+      --accent-success: #00d68f;
+      --border: #2a303d;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 58px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      z-index: 100;
+      gap: 16px;
+    }
+    .hud .metrics {
+      display: flex;
+      gap: 12px;
+      flex: 1;
+    }
+    .metric {
+      background: var(--bg-card);
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      min-width: 110px;
+    }
+    .metric.danger { border-color: var(--accent-danger); color: var(--accent-danger); }
+    .metric.success { border-color: var(--accent-success); }
+    .news-ticker {
+      flex: 2;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .news-ticker .personal {
+      color: #ff9f1c;
+      font-style: italic;
+    }
+    .phase-nav {
+      display: flex;
+      gap: 4px;
+    }
+    .phase-btn {
+      padding: 6px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .phase-btn.active {
+      background: var(--accent-neon);
+      color: #0f1117;
+      border-color: var(--accent-neon);
+    }
+    main {
+      margin-top: 70px;
+      padding: 16px;
+      max-width: 1400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .starmap-container {
+      background: #0a0c12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+      height: 520px;
+      margin-bottom: 16px;
+    }
+    canvas#starmap {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .card h3 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      color: var(--accent-neon);
+    }
+    button {
+      background: var(--accent-neon);
+      color: #0f1117;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.1s ease;
+    }
+    button:hover { filter: brightness(1.1); }
+    button.secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    .modal.active { display: flex; }
+    .modal-content {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-width: 620px;
+      width: 92%;
+      max-height: 85vh;
+      overflow: auto;
+      padding: 20px;
+    }
+    .event-option {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .event-option:hover { border-color: var(--accent-neon); }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--bg-card);
+      border-left: 4px solid var(--accent-neon);
+      padding: 12px 18px;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      z-index: 300;
+      max-width: 340px;
+    }
+    .secret-news {
+      border-left-color: #ff9f1c;
+      background: #2a2418;
+    }
+    .gauge {
+      height: 6px;
+      background: #333;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .gauge-fill {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .danger-zone { background: var(--accent-danger); }
+    .warning-zone { background: var(--accent-warning); }
+    .good-zone { background: var(--accent-success); }
+    .ship-card, .npc-card {
+      background: #252a35;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div style="font-weight:700; color:var(--accent-neon); font-size:18px;">ACME</div>
+    <div class="metrics">
+      <div class="metric" id="hud-round">Runde <span id="round-value">0</span></div>
+      <div class="metric" id="hud-board"><span id="board-value">60</span> Board Confidence
+        <div class="gauge"><div class="gauge-fill good-zone" id="board-gauge" style="width:60%"></div></div>
+      </div>
+      <div class="metric" id="hud-audit"><span id="audit-value">10</span> Audit Risk
+        <div class="gauge"><div class="gauge-fill warning-zone" id="audit-gauge" style="width:10%"></div></div>
+      </div>
+      <div class="metric success" id="hud-wealth">Wealth <span id="wealth-value">50,000</span> Cr</div>
+      <div class="metric" id="hud-capital">Capital <span id="capital-value">1,000,000</span> Cr</div>
+    </div>
+    <div class="news-ticker" id="news-ticker">
+      <span id="ticker-text">ACME Corp meldet Rekordgewinne...</span>
+    </div>
+    <div class="phase-nav">
+      <button class="phase-btn active" data-action="goto-phase" data-phase="1">Phase 1</button>
+      <button class="phase-btn" data-action="goto-phase" data-phase="2">Phase 2</button>
+      <button class="phase-btn" data-action="goto-phase" data-phase="3">Phase 3</button>
+    </div>
+    <button data-action="end-round" style="margin-left:8px;">Runde beenden</button>
+    <button class="secondary" data-action="save-game">Speichern</button>
+    <button class="secondary" data-action="retire">Ruhestand</button>
+  </div>
+
+  <main>
+    <div id="phase1-view">
+      <div class="starmap-container">
+        <canvas id="starmap" width="1100" height="520"></canvas>
+      </div>
+      
+      <div class="panels">
+        <div>
+          <div class="card">
+            <h3>🛳️ Hangar & Schiffe</h3>
+            <div id="hangar-list"></div>
+            <button data-action="sell-selected-ship" class="secondary" style="margin-top:8px;">Ausgewähltes Schiff verkaufen</button>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>👥 NPCs & Personal</h3>
+            <div id="npc-list"></div>
+            <div style="margin-top:10px; font-size:12px; color:#888;">Klicke auf "Verführen" für Affäre (nach Runde 6 freigeschaltet)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3>🚀 Route planen</h3>
+        <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+          <div>
+            <label style="font-size:12px; display:block;">Von Planet</label>
+            <select id="route-from" style="background:#252a35; color:#e6e8ed; border:1px solid #2a303d; padding:6px; border-radius:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px; display:block;">Ziel (Planet / Fraktion / Schwarzmarkt)</label>
+            <select id="route-target" style="background:#252a35; color:#e6e8ed; border:1px solid #2a303d; padding:6px; border-radius:4px; min-width:220px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px; display:block;">Embezzlement %</label>
+            <select id="embezzlement" style="background:#252a35; color:#e6e8ed; border:1px solid #2a303d; padding:6px; border-radius:4px;">
+              <option value="0">0% (sauber)</option>
+              <option value="5">5%</option>
+              <option value="10" selected>10%</option>
+              <option value="20">20%</option>
+              <option value="50">50% (riskant)</option>
+            </select>
+          </div>
+          <button data-action="create-route">Route erstellen</button>
+        </div>
+        <div id="route-preview" style="margin-top:10px; font-size:13px; color:#a8b0c0;"></div>
+      </div>
+    </div>
+
+    <div id="phase2-view" class="hidden">
+      <div class="card">
+        <h3>📊 Phase 2: Prognose & Risiko</h3>
+        <p style="color:#a8b0c0;">ACME Intelligence hat Ihre Pläne analysiert. Die Zahlen lügen nicht.</p>
+        <div id="phase2-content"></div>
+        <button data-action="confirm-phase2" style="margin-top:12px;">Risiken akzeptieren & zu Phase 3</button>
+      </div>
+    </div>
+
+    <div id="phase3-view" class="hidden">
+      <div class="card">
+        <h3>⚠️ Phase 3: Taktische Reaktion</h3>
+        <div id="phase3-events"></div>
+        <button data-action="end-phase3" style="margin-top:12px;">Runde abschließen</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modals -->
+  <div id="event-modal" class="modal">
+    <div class="modal-content">
+      <h2 id="event-title"></h2>
+      <p id="event-flavor" style="font-style:italic; color:#a8b0c0;"></p>
+      <div id="event-options"></div>
+      <button class="secondary" onclick="document.getElementById('event-modal').classList.remove('active')">Abbrechen</button>
+    </div>
+  </div>
+
+  <div id="training-modal" class="modal">
+    <div class="modal-content">
+      <h2 id="training-title"></h2>
+      <div id="training-content" style="white-space:pre-line; line-height:1.6;"></div>
+      <div style="margin-top:16px; text-align:right;">
+        <button id="training-next">Weiter</button>
+        <button class="secondary" onclick="document.getElementById('training-modal').classList.remove('active')">Später lesen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script type="module">
+    import { Game } from './src/ui/Game.js';
+    // Bootstrap
+    window.game = new Game();
+    window.game.init();
+  </script>
+</body>
+</html>
