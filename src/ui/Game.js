@@ -114,6 +114,11 @@ export class Game {
         this._switchPhase(parseInt(actionEl.dataset.phase));
       } else if (action === 'sell-selected-ship') {
         this._sellSelectedShip();
+      } else if (action === 'sell-ship') {
+        // P0 Fix #5: Inline sell buttons in hangar now work
+        const shipId = actionEl.dataset.shipId;
+        this.selectedShipForSell = shipId;
+        this._sellSelectedShip();
       } else if (action === 'confirm-phase2') {
         this._switchPhase(3);
       } else if (action === 'end-phase3') {
