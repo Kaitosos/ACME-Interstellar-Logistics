@@ -1,0 +1,137 @@
+{
+  "_schema": "balance",
+  "_version": 2,
+  "_description": "ZENTRALE BALANCING-DATEI. Alle Zahlen die das Spielgefühl bestimmen. Formeln nutzen Variablen aus Context (siehe Doku).",
+  "starting_conditions": {
+    "company_capital": 1000000,
+    "company_reputation": 50,
+    "company_military": 20,
+    "worker_satisfaction": 70,
+    "board_confidence": 60,
+    "player_wealth": 50000,
+    "audit_risk": 10,
+    "corruption_score": 0,
+    "personal_reputation": 30
+  },
+  "round_thresholds": {
+    "early_game_end": 5,
+    "mid_game_start": 6,
+    "late_game_start": 16,
+    "extreme_game_start": 30
+  },
+  "board_confidence": {
+    "warning_threshold": 30,
+    "critical_threshold": 10,
+    "fired_threshold": 0,
+    "gain_per_profitable_route": 2,
+    "loss_per_unprofitable_route": 3,
+    "loss_per_scandal": 15
+  },
+  "audit_risk": {
+    "investigation_threshold": 50,
+    "external_authorities_threshold": 70,
+    "near_certain_threshold": 90,
+    "base_increase_per_embezzlement_percent": 0.5,
+    "blackmarket_base_risk": 8,
+    "bribery_base_risk": 5,
+    "whistleblower_risk_per_unhappy_worker": 2
+  },
+  "embezzlement": {
+    "quote_levels": [
+      { "percent": 0, "risk_multiplier": 0, "profit_multiplier": 0 },
+      { "percent": 5, "risk_multiplier": 1, "profit_multiplier": 0.5 },
+      { "percent": 10, "risk_multiplier": 2, "profit_multiplier": 1.0 },
+      { "percent": 20, "risk_multiplier": 4, "profit_multiplier": 2.5 },
+      { "percent": 50, "risk_multiplier": 10, "profit_multiplier": 8.0 }
+    ]
+  },
+  "highscore": {
+    "multipliers": {
+      "early_retirement": 0.5,
+      "standard": 1.0,
+      "experienced": 1.5,
+      "veteran": 2.0
+    },
+    "retirement_thresholds": {
+      "early": 10,
+      "standard": 20,
+      "experienced": 30
+    },
+    "fired_penalty": 0.2,
+    "prison_penalty": 0.0,
+    "severance_per_5_rounds": 1.0
+  },
+  "universe_generation": {
+    "planet_count_min": 5,
+    "planet_count_max": 8,
+    "distance_min": 2,
+    "distance_max": 12,
+    "faction_per_planet_min": 2,
+    "faction_per_planet_max": 3
+  },
+  "hangar": {
+    "starting_capacity": 4,
+    "max_capacity": 8
+  },
+  "trade_routes": {
+    "max_active_routes_base": 3,
+    "max_active_routes_per_manager_npc": 1,
+    "idle_penalty_start_round": 5,
+    "idle_maintenance_multiplier": 1.6
+  },
+  "ship_age": {
+    "age_increase_per_round": 1
+  },
+  "profit": {
+    "_comment": "ZENTRALE PROFIT-BERECHNUNG. use_custom_formula=true nutzt 'formula'. Verfügbare Variablen im Context: base_profit, distance, cargo_capacity, ships_on_route, maturity_bonus, embezzlement_percent, planet_market_size, ship_speed, route_active_rounds, corruption_score, military_power_on_route, target_type (planet|faction|blackmarket)",
+    "calculation_mode": "per_segment",
+    "use_custom_formula": true,
+    "formula": "base_profit * (1 + (cargo_capacity - 80) * 0.005) * max(0.4, (1 - distance * 0.06)) * (1 + maturity_bonus) * (1 + (ships_on_route - 1) * 0.12) * (1 - embezzlement_percent * 0.012) * (target_type === 'blackmarket' ? 1.35 : (target_type === 'faction' ? 1.15 : 1.0))",
+    "base_profit_per_segment": 950,
+    "distance_factor": {
+      "enabled": true,
+      "per_unit_distance": -35,
+      "min_factor": 0.38
+    },
+    "cargo_multiplier": {
+      "base": 1.0,
+      "per_cargo_capacity_point": 0.006
+    },
+    "multi_ship_modifiers": [
+      {"min_ships": 1, "max_ships": 1, "multiplier": 1.00},
+      {"min_ships": 2, "max_ships": 2, "multiplier": 1.15},
+      {"min_ships": 3, "max_ships": 99, "multiplier": 1.28}
+    ],
+    "embezzlement": {
+      "company_profit_reduction_per_percent": 0.012,
+      "personal_wealth_gain_per_percent": 0.026,
+      "audit_risk_increase_per_percent": 0.85
+    },
+    "planet_modifiers": {
+      "market_size_weight": 0.8,
+      "tax_rate_impact": 0.9,
+      "corruption_level_risk_bonus": 0.6
+    },
+    "route_maturity_bonus": {
+      "enabled": true,
+      "rounds_active_for_level": 3,
+      "bonus_per_level": 0.035,
+      "max_bonus": 0.18
+    }
+  },
+  "personal_scandals": {
+    "_comment": "Formel für Affären-Risiko bei seduce. Context-Variablen: seduction_vulnerability (NPC), corruption_score, active_affairs_count, loyalty_to_npc, rounds_since_affair_start, player_personal_reputation",
+    "base_risk_formula": "seduction_vulnerability * 0.48 + corruption_score * 0.65 + (active_affairs_count * 7) - loyalty_to_npc * 0.35 + (rounds_since_affair_start * 1.2) - (player_personal_reputation / 4)",
+    "min_risk": 8,
+    "max_risk": 92,
+    "exposure_chance_per_round": 0.07,
+    "board_confidence_loss_on_exposure": 22,
+    "personal_reputation_loss_on_exposure": 18
+  },
+  "blackmarket": {
+    "base_risk_per_deal": 6,
+    "profit_multiplier": 1.32,
+    "audit_risk_increase_per_deal": 4.5,
+    "max_consecutive_deals_before_event": 4
+  }
+}
