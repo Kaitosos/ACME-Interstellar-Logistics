@@ -204,6 +204,17 @@
       font-size: 13px;
     }
     .hidden { display: none !important; }
+    .save-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      margin: 6px 0;
+      background: #252a35;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .save-item:hover { border-color: var(--accent-neon); border: 1px solid var(--accent-neon); }
   </style>
 </head>
 <body>
@@ -230,6 +241,7 @@
     </div>
     <button data-action="end-round" style="margin-left:8px;">Runde beenden</button>
     <button class="secondary" data-action="save-game">Speichern</button>
+    <button class="secondary" data-action="load-game">Laden</button>
     <button class="secondary" data-action="retire">Ruhestand</button>
   </div>
 
@@ -318,6 +330,17 @@
       <div style="margin-top:16px; text-align:right;">
         <button id="training-next">Weiter</button>
         <button class="secondary" onclick="document.getElementById('training-modal').classList.remove('active')">Später lesen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Modal -->
+  <div id="load-modal" class="modal">
+    <div class="modal-content">
+      <h2>Spielstand laden</h2>
+      <div id="load-list" style="max-height: 400px; overflow-y: auto; margin: 16px 0;"></div>
+      <div style="text-align: right;">
+        <button class="secondary" onclick="document.getElementById('load-modal').classList.remove('active')">Abbrechen</button>
       </div>
     </div>
   </div>
