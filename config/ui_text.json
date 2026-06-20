@@ -1,0 +1,40 @@
+{
+  "_schema": "ui_text",
+  "_version": 1,
+  "phases": {
+    "1_title": "Phase 1: Strategische Planung",
+    "1_description": "Planen Sie Routen, managen Sie Personal, optimieren Sie Ihre 'Effizienz'. Der Vorstand beobachtet.",
+    "2_title": "Phase 2: Prognose & Risiko",
+    "2_description": "ACME-Intelligence analysiert Ihre Pläne. Die Zahlen lügen nicht. Sie schon. Aber schön versuchen.",
+    "3_title": "Phase 3: Taktische Reaktion",
+    "3_description": "Probleme sind Chancen. Für jemanden. Hoffentlich für Sie. Reagieren Sie – oder werden Sie reagiert."
+  },
+  "buttons": {
+    "plan_route": "Route planen",
+    "add_embezzlement": "Optimierungsquote festlegen",
+    "bribe_official": "Beamten bestechen",
+    "open_blackmarket": "Schwarzmarkt eröffnen",
+    "end_round": "Runde beenden",
+    "save_game": "Spiel speichern",
+    "load_game": "Spiel laden",
+    "retire": "In Ruhestand gehen",
+    "seduce_npc": "Verführen (Affäre starten)",
+    "sell_ship": "Schiff verkaufen"
+  },
+  "tooltips": {
+    "board_confidence": "Wie sehr der Vorstand Ihnen noch vertraut. Unter 30: Warnung. Unter 0: Gefeuert. Der Vorstand vergisst nie.",
+    "audit_risk": "Wahrscheinlichkeit, dass Ihre kriminellen Aktivitäten entdeckt werden. Über 50: Gefahr. Über 90: Fast sicher. Packen Sie schon mal.",
+    "personal_wealth": "Ihr eigenes Vermögen. Das einzige, was zählt. Wird zum Highscore. Der Vorstand hat keinen Zugriff – hoffentlich.",
+    "corruption_score": "Wie tief Sie bereits drin sind. Je höher, desto mehr 'Möglichkeiten' – und desto mehr Risiko, dass jemand es merkt.",
+    "company_capital": "Das Geld der Firma. Wird für Routen, Schiffe und 'Investitionen' verwendet. Der Vorstand zählt mit."
+  },
+  "hud": {
+    "round": "Runde",
+    "phase": "Phase"
+  },
+  "news": {
+    "public_label": "ACME Corporate News",
+    "personal_label": "Geheime Notizen (nur für Sie)",
+    "secret_badge": "SECRET KNOWLEDGE"
+  }
+}
