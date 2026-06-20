@@ -1,44 +1,114 @@
 {
   "_schema": "flavor_text",
-  "_version": 1,
-  "_description": "ALLE zynischen Texte zentralisiert. Corporate Euphemisms für konsistenten Satire-Ton bei Embezzlement, Affären, Skandalen etc.",
+  "_version": 2,
+  "_description": "ALLE zynischen Texte zentralisiert. Corporate Euphemisms sind verpflichtend für konsistenten Satire-Ton.",
+
   "news_ticker": [
-    "ACME Corp meldet Rekordgewinne. CEO kauft fünften Mond. Arbeiter erhalten Gutschein für Kantine – gültig ab nächstem Quartal.",
+    "ACME Corp meldet Rekordgewinne. CEO kauft fünften Mond. Arbeiter erhalten Gutschein für Kantine – gültig ab Q3 2148.",
     "Studie belegt: 98% aller Manager bei ACME sind 'extrem zufrieden'. Die anderen 2% wurden letzte Woche gefeuert. Effizienzsteigerung.",
-    "Planet Neo-Tokyo führt 'Freiwillige Überstundenpflicht' ein. ACME gratuliert zur 'flexiblen Arbeitskultur'. Der Vorstand applaudiert.",
+    "Planet Neo-Tokyo führt 'Freiwillige Überstundenpflicht' ein. ACME gratuliert zur 'flexiblen Arbeitskultur'.",
     "Neue Richtlinie: 'Synergie-Review' ersetzt 'interne Revision'. Klingt besser. Fühlt sich gleich an.",
-    "ACME Interstellar Logistics: 'Wir bringen Ihre Waren ans Ziel. Und manchmal auch Sie.'"
+    "ACME Interstellar Logistics: 'Wir bringen Ihre Waren ans Ziel. Und manchmal auch Sie.'",
+    "Der Vorstand hat beschlossen, dass 'Work-Life-Balance' ein veraltetes Konzept ist. Effizienz zuerst.",
+    "ACME meldet null Todesfälle bei Mitarbeitern in diesem Quartal. Die Definition von 'Mitarbeiter' wurde angepasst."
   ],
+
   "success_messages": {
     "embezzlement_small": "Ausgezeichnet! Sie haben {amount} Credits 'optimiert'. Der Vorstand applaudiert Ihrer Effizienzsteigerung. Niemand hat etwas bemerkt – noch nicht.",
     "embezzlement_large": "Beeindruckend! {amount} Credits sind auf Ihr Konto gewandert. Die Buchhaltung hat 'technische Probleme'. Der Vorstand nennt es 'kreative Buchhaltung'.",
     "rival_defeated": "{name} wurde wegen 'Unregelmäßigkeiten' versetzt. Ihr Schreibtisch ist jetzt Ihr Schreibtisch. Der Vorstand dankt Ihnen für Ihre 'Initiative'.",
-    "blackmarket_deal": "Der Deal mit der Fraktion war lukrativ. Sehr lukrativ. Die offizielle Bilanz sieht... optimiert aus. Wie immer."
+    "blackmarket_deal": "Der Deal mit der Fraktion war lukrativ. Sehr lukrativ. Die offizielle Bilanz sieht... optimiert aus. Wie immer.",
+    "affair_started": "Ihre 'persönliche Synergie' mit {npc_name} wurde diskret initiiert. Die Beziehung ist jetzt enger. Und deutlich riskanter."
   },
+
   "game_over": {
-    "fired": "Sie wurden gefeuert. Ihre Abfindung beträgt {severance} Credits. Der Vorstand dankt für Ihre 'wertvolle Mitarbeit'. Ihr Nachfolger lächelt bereits.",
-    "prison": "Sie sitzen in einer Zelle auf dem Gefängnismond. Ihr Vermögen wurde konfisziert. Ihr ehemaliger Rivale besucht Sie nie. Die Firma hat Sie vergessen.",
-    "death": "Sie sind tot. Die Todesursache ist 'unbekannt'. Die Police hat keine Ressourcen für die Ermittlung. Der Vorstand schickt ein Beileidsschreiben – standardisiert.",
+    "fired": "Sie wurden gefeuert. Ihre Abfindung beträgt {severance} Credits. Der Vorstand dankt für Ihre 'wertvolle Mitarbeit'. Ihr Nachfolger hat bereits Ihren Schreibtisch umdekoriert.",
+    "prison": "Sie sitzen in einer Zelle auf dem Gefängnismond. Ihr Vermögen wurde konfisziert. Ihr ehemaliger Rivale besucht Sie nie. Die Firma hat Sie bereits vergessen.",
+    "death": "Sie sind tot. Die Todesursache ist 'unbekannt'. Die Police hat keine Ressourcen für die Ermittlung. Der Vorstand schickt ein standardisiertes Beileidsschreiben.",
     "lost_in_space": "Ihr Schiff ist verschwunden. Die Versicherung zahlt nicht. Ihre Familie erhält eine Blume und ein Formular. ACME schließt die Akte.",
     "personal_scandal": "Ihre Affäre wurde aufgedeckt. Der Vorstand ist schockiert – nicht über die Affäre, sondern darüber, dass Sie erwischt wurden. Sie werden diskret entsorgt. Die Firma bleibt sauber."
   },
+
   "retirement": {
     "standard": "Sie gehen in den Ruhestand. Ihr Vermögen: {wealth} Credits. Sie kaufen eine kleine Insel. Die Firma vergisst Sie in 3 Tagen. Der neue CEO hat bereits Ihren Schreibtisch.",
-    "golden": "Sie gehen mit einer goldenen Fallschirm-Abfindung. Ihr Vermögen: {wealth} Credits. Sie kaufen einen Planeten. Der alte CEO grinst neidisch – aus der Ferne."
+    "golden": "Sie gehen mit einer goldenen Fallschirm-Abfindung. Ihr Vermögen: {wealth} Credits. Sie kaufen einen Planeten. Der alte CEO grinst neidisch – aus sicherer Entfernung.",
+    "early_burnout": "Sie gehen frühzeitig in den Ruhestand. Ihr Vermögen: {wealth} Credits. Sie kaufen eine kleine Insel und einen Therapeuten. Die Firma vergisst Sie sofort.",
+    "corrupt_retirement": "Sie gehen mit einem sehr guten Gefühl in den Ruhestand. Ihr Vermögen: {wealth} Credits. Niemand stellt Fragen. Der Vorstand winkt Ihnen freundlich nach – mit Handschellen in der anderen Hand."
   },
+
   "corporate_euphemisms": {
-    "embezzlement": ["Ressourcenoptimierung", "Effizienzsteigerung", "technische Anpassung", "kreative Buchhaltung", "strategische Allokation"],
-    "bribe": ["Vertrauliche Kooperation", "Beratungshonorar", "strategische Investition", "Beziehungsmanagement", "Compliance-Unterstützung"],
-    "affair_seduction": ["Team-Building-Maßnahme", "vertrauliche Abstimmung", "persönliche Synergie", "Führungskräfte-Entwicklung", "diskrete Kooperation"],
-    "audit": ["Synergie-Review", "Compliance-Check", "interne Qualitätssicherung", "Risiko-Bewertung", "Governance-Update"],
-    "sabotage": ["Strategische Personalmaßnahme", "Neuausrichtung der Verantwortlichkeiten", "Performance-Optimierung", "Ressourcen-Umverteilung"],
-    "blackmarket": ["Alternative Beschaffungskette", "grauer Markt", "nicht-offizielle Kooperation", "diskrete Logistik-Lösung", "erweiterte Marktstrategie"],
-    "scandal": ["persönliche Herausforderung", "Reputations-Event", "Führungskräfte-Entgleisung", "diskreter Vorfall"]
+    "embezzlement": [
+      "Ressourcenoptimierung",
+      "Effizienzsteigerung",
+      "technische Anpassung",
+      "kreative Buchhaltung",
+      "strategische Allokation",
+      "nicht-dokumentierte Wertverschiebung",
+      "interne Liquiditätsoptimierung"
+    ],
+    "bribe": [
+      "Vertrauliche Kooperation",
+      "Beratungshonorar",
+      "strategische Investition",
+      "Beziehungsmanagement",
+      "Compliance-Unterstützung",
+      "diskrete Wertschätzung",
+      "nicht-offizielle Abstimmung"
+    ],
+    "affair_seduction": [
+      "Team-Building-Maßnahme",
+      "vertrauliche Abstimmung",
+      "persönliche Synergie",
+      "Führungskräfte-Entwicklung",
+      "diskrete Kooperation",
+      "strategische Beziehungspflege",
+      "nicht-dokumentierte Abstimmung"
+    ],
+    "audit": [
+      "Synergie-Review",
+      "Compliance-Check",
+      "interne Qualitätssicherung",
+      "Risiko-Bewertung",
+      "Governance-Update",
+      "proaktive Transparenzmaßnahme"
+    ],
+    "sabotage": [
+      "Strategische Personalmaßnahme",
+      "Neuausrichtung der Verantwortlichkeiten",
+      "Performance-Optimierung",
+      "Ressourcen-Umverteilung",
+      "Karriere-Neuausrichtung"
+    ],
+    "blackmarket": [
+      "Alternative Beschaffungskette",
+      "grauer Markt",
+      "nicht-offizielle Kooperation",
+      "diskrete Logistik-Lösung",
+      "erweiterte Marktstrategie",
+      "nicht-konventionelle Wertschöpfung"
+    ],
+    "scandal": [
+      "persönliche Herausforderung",
+      "Reputations-Event",
+      "Führungskräfte-Entgleisung",
+      "diskreter Vorfall",
+      "nicht-dokumentiertes Verhalten"
+    ],
+    "fired": [
+      "Karriere-Neuausrichtung",
+      "strategische Personalanpassung",
+      "gegenseitige Einigung",
+      "neue berufliche Herausforderung"
+    ]
   },
+
   "personal_news": [
     "Deine 'Team-Building-Maßnahme' mit {npc_name} hat Spuren hinterlassen. Die Gerüchteküche brodelt leise.",
     "Jemand hat bemerkt, dass du {npc_name} öfter in deinem Büro hast als in Meetings. Interessant.",
     "Deine Affäre mit {npc_name} ist noch geheim. Aber Geheimnisse haben bei ACME ein Verfallsdatum.",
-    "Du hast etwas Illegales/Geheimes getan. Nur du weißt es. (Noch.)"
+    "Du hast etwas Illegales/Geheimes getan. Nur du weißt es. (Noch.)",
+    "Ein Rivale hat Gerüchte über deine 'vertraulichen Abstimmungen' gestreut. Der Vorstand hat noch nichts gesagt. Noch nicht.",
+    "Deine Korruptionsquote ist gestiegen. Das ist gut für dein Konto. Schlecht für deinen Schlaf.",
+    "Jemand hat Zugang zu Akten, die er nicht haben sollte. Du bist nicht der Einzige mit Geheimnissen."
   ]
 }
