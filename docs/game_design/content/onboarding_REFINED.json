@@ -1,0 +1,56 @@
+{
+  "_schema": "onboarding",
+  "_version": 2,
+  "_description": "Meilensteine für Progressive Disclosure. Neue Features werden schrittweise freigeschaltet. Training Modules dienen als narrative und didaktische Brücke.",
+
+  "milestones": [
+    {
+      "id": "unlock_embezzlement",
+      "unlock_after_round": 1,
+      "feature": "embezzlement_slider",
+      "help_text_id": "first_embezzlement",
+      "training_module_id": "module_embezzlement_basics",
+      "description": "Einführung in die Optimierungsquote"
+    },
+    {
+      "id": "unlock_npcs",
+      "unlock_after_round": 2,
+      "feature": "npc_panel",
+      "help_text_id": "first_npc_interaction",
+      "training_module_id": "module_npc_management",
+      "description": "Umgang mit ambitionierten und loyalen Managern"
+    },
+    {
+      "id": "unlock_blackmarket",
+      "unlock_after_round": 4,
+      "feature": "black_market_option",
+      "help_text_id": "first_blackmarket",
+      "training_module_id": "module_blackmarket_strategies",
+      "description": "Alternative Beschaffungsketten"
+    },
+    {
+      "id": "unlock_seduce",
+      "unlock_after_round": 6,
+      "feature": "seduce_action",
+      "help_text_id": "first_seduce",
+      "training_module_id": "module_personal_synergies",
+      "description": "Persönliche Synergien und deren Risiken"
+    },
+    {
+      "id": "unlock_advanced_risk",
+      "unlock_after_round": 8,
+      "feature": "advanced_risk_management",
+      "help_text_id": "first_scandal",
+      "training_module_id": "module_risk_and_scandal_management",
+      "description": "Umgang mit persönlichen Herausforderungen"
+    }
+  ],
+
+  "first_time_help": {
+    "first_embezzlement": "Je höher die Quote, desto mehr Geld fließt auf Ihr privates Konto. Je höher die Quote, desto höher auch das Risiko, dass jemand Fragen stellt. Der Vorstand nennt es 'Effizienz'.",
+    "first_npc_interaction": "Ihre Manager sind keine Roboter. Sie haben eigene Ambitionen. Manche sind nützlich. Manche sind gefährlich. Und manche sind... verführbar. Wählen Sie Ihre Allianzen mit Bedacht.",
+    "first_blackmarket": "Der Schwarzmarkt ist profitabler – aber riskanter. 'Riskanter' bedeutet bei ACME meist: mehr Möglichkeiten für persönliche Optimierung. Und mehr Möglichkeiten, dass etwas schiefgeht.",
+    "first_seduce": "Manchmal muss man 'persönliche Synergien' nutzen. Aber Affären haben Konsequenzen – persönliche und karrieretechnische. Der Vorstand hasst peinliche Vorfälle mehr als fast alles andere.",
+    "first_scandal": "Wenn etwas schiefgeht, geht es meistens richtig schief. Der Vorstand wird Sie nicht retten. Er wird die Akte schließen und weitermachen. Planen Sie entsprechend."
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "_schema": "training_module",
+  "_version": 2,
+  "_description": "Corporate Training Modules – mehrseitige Pflichtschulungen mit zynischem, bürokratischem Ton. Fühlen sich an wie echte interne Dokumente aus der Hölle.",
+
+  "modules": {
+    "module_embezzlement_basics": {
+      "title": "Pflichtschulung 12-A: 'Effiziente Ressourcenallokation & Persönliche Optimierung'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nab sofort steht Ihnen die Möglichkeit zur Verfügung, pro Handelsroute eine 'Optimierungsquote' festzulegen. Diese Maßnahme dient der Steigerung der persönlichen Leistungsbereitschaft und wird vom Vorstand ausdrücklich begrüßt.\n\nWichtig zu verstehen: Je höher die gewählte Quote, desto höher der persönliche Ertrag. Gleichzeitig steigt jedoch das Risiko einer 'Synergie-Review' durch die zuständigen Stellen.\n\nDer Vorstand empfiehlt, diese Option mit der gebotenen Sorgfalt zu nutzen. Übermäßige Zurückhaltung kann als mangelnde Leistungsbereitschaft interpretiert werden.",
+          "image": null
+        },
+        {
+          "text": "Bitte beachten Sie die folgenden Grundsätze:\n\n• Was der Firma gehört, gehört der Firma.\n• Was Sie 'optimieren', gehört Ihnen – bis jemand es merkt.\n• Der Vorstand schätzt Initiative. Der Vorstand schätzt auch Transparenz. Beides gleichzeitig ist schwierig.\n\nUnterschreiben Sie bitte das beiliegende Formular zur Kenntnisnahme. Eine Kopie wird zu Ihrer Personalakte gelegt.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 1
+      }
+    },
+
+    "module_npc_management": {
+      "title": "Pflichtschulung 23-B: 'Führung von Mitarbeitern mit Ambition & Loyalitätsmanagement'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nIhre unterstellten Manager sind wertvolle Ressourcen. Gleichzeitig sind sie auch potenzielle Risikofaktoren. Ein Manager mit hoher Ambition und geringer Loyalität kann die Unternehmensziele gefährden – oder sie auf innovative Weise vorantreiben.\n\nEmpfohlene Maßnahmen:\n• Regelmäßige 'Vertrauliche Abstimmungen' (auch bekannt als Bestechung)\n• Gezielte 'Strategische Personalmaßnahmen' bei abweichendem Verhalten\n• Aufbau von belastbaren Beziehungsstrukturen",
+          "image": null
+        },
+        {
+          "text": "Wichtig: Loyalität ist kein statischer Wert. Sie kann durch geeignete Anreize gesteigert werden. Gleichzeitig kann sie durch Konkurrenzsituationen gezielt reduziert werden – falls dies im Unternehmensinteresse liegt.\n\nDer Vorstand beobachtet Ihr Führungsverhalten mit Interesse. Bitte dokumentieren Sie alle relevanten Interaktionen in den dafür vorgesehenen Systemen.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 2
+      }
+    },
+
+    "module_blackmarket_strategies": {
+      "title": "Pflichtschulung 31-C: 'Erweiterte Beschaffungsstrategien & Alternative Wertschöpfungsketten'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nIn bestimmten Märkten kann es vorkommen, dass die offiziellen Handelskanäle nicht die optimale Rendite erzielen. In solchen Fällen bietet sich die Nutzung 'alternativer Beschaffungsketten' an.\n\nDiese Maßnahme ist mit erhöhten Risiken verbunden, bietet jedoch auch deutlich höhere Erträge. Der Vorstand sieht diese Option als legitimes Instrument der Marktanpassung an.",
+          "image": null
+        },
+        {
+          "text": "Bitte beachten Sie:\n\n• Die Nutzung alternativer Kanäle sollte diskret erfolgen.\n• Wiederholte Nutzung kann zu erhöhter Aufmerksamkeit führen.\n• Bei Fragen wenden Sie sich bitte an Ihre vorgesetzte Stelle – oder auch nicht.\n\nDer Vorstand empfiehlt eine ausgewogene Nutzung dieser Option. Zu viel Zurückhaltung wirkt unprofessionell. Zu viel Enthusiasmus wirkt verdächtig.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 4
+      }
+    },
+
+    "module_personal_synergies": {
+      "title": "Pflichtschulung 47-C: 'Persönliche Synergien & Risikomanagement bei Führungskräften'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nIn Ausnahmefällen kann es vorkommen, dass 'vertrauliche Abstimmungen' mit Führungskräften anderer Abteilungen oder externer Organisationen notwendig werden. Diese 'Team-Building-Maßnahmen' können zu verbesserten Konditionen und einem tieferen Verständnis der jeweiligen Interessenlagen führen.\n\nACME toleriert solche Maßnahmen – solange sie diskret bleiben und keine 'persönlichen Herausforderungen' für die Firma entstehen.",
+          "image": null
+        },
+        {
+          "text": "Risikohinweis:\n\nEine aufgedeckte 'persönliche Synergie' kann zu einem 'Reputations-Event' führen. Der Vorstand ist allergisch gegen peinliche Vorfälle, die die öffentliche Wahrnehmung der Firma beeinträchtigen könnten.\n\nNutzen Sie diese Option daher mit der gebotenen professionalen Zurückhaltung. Oder lassen Sie es. Der Vorstand beobachtet Sie sowieso.\n\nUnterschreiben Sie bitte das Formular zur Kenntnisnahme dieser Richtlinie.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 6
+      }
+    },
+
+    "module_risk_and_scandal_management": {
+      "title": "Pflichtschulung 52-D: 'Risikomanagement & Umgang mit persönlichen Herausforderungen'",
+      "pages": [
+        {
+          "text": "Sehr geehrte Führungskraft,\n\nIm Laufe einer erfolgreichen Karriere kann es zu 'persönlichen Herausforderungen' kommen. Diese sind in der Regel das Ergebnis von Initiative und unternehmerischem Denken.\n\nWichtig ist der professionelle Umgang mit solchen Situationen. Der Vorstand schätzt Führungskräfte, die in der Lage sind, Risiken zu managen – und diese gegebenenfalls elegant zu externalisieren.",
+          "image": null
+        },
+        {
+          "text": "Empfohlene Vorgehensweise:\n\n• Frühzeitige Identifikation potenzieller Risiken\n• Aufbau von belastbaren Beziehungsnetzwerken als Absicherung\n• Gezielte Nutzung von 'Strategischen Personalmaßnahmen' bei Bedarf\n\nDer Vorstand erwartet von Ihnen, dass Sie Risiken nicht nur eingehen, sondern diese auch verantwortungsvoll managen. Eine 'persönliche Herausforderung', die die Firma erreicht, ist eine 'persönliche Herausforderung', die Sie nicht ausreichend gemanagt haben.",
+          "image": null
+        }
+      ],
+      "unlock_condition": {
+        "type": "round_reached",
+        "value": 8
+      }
+    }
+  }
+}
