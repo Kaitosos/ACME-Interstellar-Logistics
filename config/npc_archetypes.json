@@ -1,0 +1,46 @@
+{
+  "_schema": "npc_archetype",
+  "_version": 1,
+  "_description": "NPC-Charakter-Typen für interne Politik. seduction_vulnerability (0-100) bestimmt wie leicht Affären starten. behavior_rules steuern NPC-Aktionen.",
+  "entries": [
+    {
+      "id": "ambitious_sociopath",
+      "name_pool": ["Sarah", "Victor", "Alexandra", "Marcus", "Elena"],
+      "surname_pool": ["Chen", "Voss", "Kowalski", "Nakamura", "Reyes"],
+      "base_loyalty": 18,
+      "base_ambition": 92,
+      "base_competence": 78,
+      "seduction_vulnerability": 32,
+      "behavior_rules": [
+        "will_audit_if_audit_risk_high",
+        "will_sabotage_if_player_too_successful",
+        "can_be_bribed_but_will_betray_later",
+        "will_spread_rumors_if_ignored"
+      ],
+      "flavor_text": {
+        "intro": "{name} schaut Sie an wie ein Investor eine Bilanz: kalt, berechnend, hungrig. Sie lächelt – das ist das gefährlichste.",
+        "threat": "'Ich weiß, was Sie tun', sagt {name}. Sie lächelt. Das ist schlimmer als wenn sie schreien würde.",
+        "defeat": "{name} wird versetzt. Ihr neuer Job: Leiterin der Niederlassung auf einem Eisplaneten. Sie schickt Ihnen eine Karte."
+      }
+    },
+    {
+      "id": "loyal_but_ambitious",
+      "name_pool": ["Thomas", "Priya", "Jonas", "Aisha"],
+      "surname_pool": ["Weber", "Patel", "Müller", "Okoro"],
+      "base_loyalty": 68,
+      "base_ambition": 55,
+      "base_competence": 82,
+      "seduction_vulnerability": 48,
+      "behavior_rules": [
+        "will_support_if_loyalty_high",
+        "will_warn_before_sabotage",
+        "can_be_seduced_but_feels_guilt"
+      ],
+      "flavor_text": {
+        "intro": "{name} ist loyal – aber jeder hat eine Grenze. Und eine Preisvorstellung.",
+        "threat": "'Ich habe Ihnen immer vertraut', sagt {name} leise. 'Das war vielleicht ein Fehler.'",
+        "defeat": "{name} kündigt. 'Für meine Familie', sagt er. Sie wissen: Es geht um Sie."
+      }
+    }
+  ]
+}
