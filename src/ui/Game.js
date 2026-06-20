@@ -111,11 +111,16 @@ export class Game {
       } else if (action === 'end-round') {
         this._advanceToNextPhaseOrEnd();
       } else if (action === 'goto-phase') {
-        this._switchPhase(parseInt(actionEl.dataset.phase));
+        const targetPhase = parseInt(actionEl.dataset.phase);
+        // P1 Fix #14: Prevent invalid phase changes
+        if (this._isValidPhaseTransition(targetPhase)) {
+          this._switchPhase(targetPhase);
+        } else {
+          this._showToast('Phase-Wechsel nur über die normalen Buttons möglich.', 'warning');
+        }
       } else if (action === 'sell-selected-ship') {
         this._sellSelectedShip();
       } else if (action === 'sell-ship') {
-        // P0 Fix #5: Inline sell buttons in hangar now work
         const shipId = actionEl.dataset.shipId;
         this.selectedShipForSell = shipId;
         this._sellSelectedShip();
@@ -142,6 +147,16 @@ export class Game {
 
     const targetSel = document.getElementById('route-target');
     if (targetSel) targetSel.addEventListener('change', () => this._updateRoutePreview());
+  }
+
+  /**
+   * P1 Fix #14: Validates if a phase transition is allowed.
+   * Only allows logical forward steps or reset after round end.
+   */
+  _isValidPhaseTransition(targetPhase) {
+    if (targetPhase === this.currentPhase + 1) return true;
+    if (this.currentPhase === 3 && targetPhase === 1) return true; // reset after round end
+    return false;
   }
 
   _setupStarMap() {
