@@ -1,0 +1,45 @@
+{
+  "_schema": "starting_path",
+  "_version": 1,
+  "_description": "Karrierewege für unterschiedliche Einstiege. Senior Modus kann Werte override.",
+  "paths": [
+    {
+      "id": "fast_climber",
+      "name": "Der Schnelle Aufsteiger",
+      "description": "Frisch befördert und hungrig nach schnellen Ergebnissen. Egal wie diese aussehen. Hoher Druck, hohes Potenzial.",
+      "starting_capital": 920000,
+      "starting_ships": ["rusty_freighter"],
+      "starting_routes": [],
+      "faction_relations": {},
+      "unlocked_features": ["embezzlement_slider"],
+      "blackmarket_access": false,
+      "initial_story_tags": [],
+      "senior_mode_override": {
+        "starting_capital": 1250000,
+        "starting_ships": ["rusty_freighter", "corporate_hauler"],
+        "unlocked_features": ["embezzlement_slider", "npc_panel", "black_market_option"],
+        "blackmarket_access": true
+      }
+    },
+    {
+      "id": "old_hand",
+      "name": "Der Alte Hase",
+      "description": "Man hat schon einiges gesehen – und noch mehr übersehen. Bessere Kontakte, aber auch mehr Skepsis vom Vorstand. Früher Black Market Zugang.",
+      "starting_capital": 620000,
+      "starting_ships": ["rusty_freighter", "rusty_freighter"],
+      "starting_routes": [],
+      "faction_relations": {
+        "yakuza_neo_tokyo": 45
+      },
+      "unlocked_features": ["embezzlement_slider", "black_market_option"],
+      "blackmarket_access": true,
+      "initial_story_tags": ["old_contacts_yakuza"],
+      "senior_mode_override": {
+        "starting_capital": 980000,
+        "starting_ships": ["rusty_freighter", "corporate_hauler", "shadow_runner"],
+        "unlocked_features": ["embezzlement_slider", "npc_panel", "black_market_option", "seduce_action"],
+        "blackmarket_access": true
+      }
+    }
+  ]
+}
