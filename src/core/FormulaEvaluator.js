@@ -1,10 +1,8 @@
 /**
  * FormulaEvaluator - Sichere Auswertung von Formel-Strings aus Configs.
- * Unterstützt: + - * / ( ) min() max() clamp() abs() round() floor() ceil()
- * Variablen aus Context (z.B. ship.cargo_capacity, planet.market_size, current.embezzlement_percent)
- * KEIN eval() von beliebigem Code. Eigener Parser für Sicherheit.
- * 
- * Für komplexere Formeln in Zukunft: Erweiterbar um weitere Funktionen.
+ * Unterstützt: + - * / ( ) min() max() clamp() abs() round() floor() ceil() + ternäre Operatoren
+ * Variablen können flat (base_profit, distance, target_type) oder prefixed (ship.cargo_capacity) sein.
+ * KEIN eval() von beliebigem Code.
  */
 export class FormulaEvaluator {
   constructor() {
@@ -21,8 +19,8 @@ export class FormulaEvaluator {
 
   /**
    * Wertet Formel aus.
-   * @param {string} formula - z.B. "base_profit * max(0.4, 1 - distance * 0.06)"
-   * @param {Object} context - { base_profit: 950, distance: 5, maturity_bonus: 0.12 }
+   * @param {string} formula
+   * @param {Object} context - Flat oder nested Context (z.B. aus RouteManager.calculateProfit)
    * @returns {number}
    */
   evaluate(formula, context = {}) {
@@ -30,12 +28,15 @@ export class FormulaEvaluator {
 
     try {
       const safeContext = this._buildSafeContext(context);
+      const processedFormula = this._preprocessFormula(formula, context);
+
       const funcBody = `
         "use strict";
         const { min, max, clamp, abs, round, floor, ceil } = functions;
         const ctx = context;
-        return (${this._preprocessFormula(formula)});
+        return (${processedFormula});
       `;
+
       const fn = new Function('context', 'functions', funcBody);
       const result = fn(safeContext, this.functions);
       return isFinite(result) ? result : 0;
@@ -57,16 +58,39 @@ export class FormulaEvaluator {
       }
     };
     traverse(context);
-    flat.ctx = context;
+    flat.ctx = context; // original nested access
     return flat;
   }
 
-  _preprocessFormula(formula) {
-    return formula
+  _preprocessFormula(formula, context) {
+    let processed = formula;
+
+    // 1. Handle prefixed access (ship.xxx -> ctx.ship_xxx) - keep for compatibility
+    processed = processed
       .replace(/ship\.(\w+)/g, 'ctx.ship_$1')
       .replace(/planet\.(\w+)/g, 'ctx.planet_$1')
       .replace(/route\.(\w+)/g, 'ctx.route_$1')
-      .replace(/current\.(\w+)/g, 'ctx.current_$1')
-      .replace(/target_type/g, 'ctx.target_type');
+      .replace(/current\.(\w+)/g, 'ctx.current_$1');
+
+    // 2. Handle bare top-level context keys (the ones used in balance.json formulas)
+    //    e.g. base_profit, distance, cargo_capacity, embezzlement_percent, target_type, maturity_bonus etc.
+    const contextKeys = Object.keys(context || {}).filter(k => 
+      /^[a-zA-Z_]\w*$/.test(k) && 
+      !['min','max','clamp','abs','round','floor','ceil'].includes(k) // don't shadow functions
+    );
+
+    // Sort by length desc to avoid partial replacements (e.g. 'ship' before 'ships_on_route')
+    contextKeys.sort((a, b) => b.length - a.length);
+
+    for (const key of contextKeys) {
+      // Replace whole word (word boundary) occurrences of the key with ctx.key
+      const regex = new RegExp(`\\b${key}\\b`, 'g');
+      processed = processed.replace(regex, `ctx.${key}`);
+    }
+
+    // 3. Special case target_type (already handled above but ensure)
+    processed = processed.replace(/\btarget_type\b/g, 'ctx.target_type');
+
+    return processed;
   }
 }
