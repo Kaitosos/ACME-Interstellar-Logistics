@@ -33,7 +33,7 @@ export class RouteManager {
       activeRounds: 0,
       travelProgress: 0,
       lastProfit: 0,
-      embezzlementPercent: embezzlementPercent   // P0 Fix #3: now persisted on the route object
+      embezzlementPercent: embezzlementPercent
     };
 
     this.state.tradeRoutes.push(route);
@@ -61,6 +61,7 @@ export class RouteManager {
   }
 
   calculateProfit(route) {
+    // ... (unchanged for this fix)
     const profitCfg = this.state.balance.profit;
     const base = profitCfg.base_profit_per_segment || 950;
 
@@ -142,7 +143,10 @@ export class RouteManager {
           this.state.blackmarketMetrics.dealsTotal++;
           this.state.blackmarketMetrics.consecutiveDeals = (this.state.blackmarketMetrics.consecutiveDeals || 0) + 1;
           this.state.blackmarketMetrics.lastDealRound = this.state.round;
-          if (route.targetType === 'faction' && route.targetId) {
+          
+          // FIXED: Count blackmarket deals with factions correctly
+          // Previously the inner condition was always false (copy-paste error)
+          if (route.targetId && this.state.factionRelations[route.targetId] !== undefined) {
             const fid = route.targetId;
             this.state.blackmarketMetrics.dealsPerFaction[fid] = (this.state.blackmarketMetrics.dealsPerFaction[fid] || 0) + 1;
           }
