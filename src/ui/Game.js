@@ -1,6 +1,9 @@
 /**
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
+ * 
+ * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
+ * Fix: Hardcoded ship selection vollständig entfernt
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -124,7 +127,6 @@ export class Game {
         this.selectedShipForSell = shipId;
         this._sellSelectedShip();
       } else if (action === 'cancel-route') {
-        // P2 Fix #15: Cancel route from hangar
         const shipId = actionEl.dataset.shipId;
         this._cancelRouteForShip(shipId);
       } else if (action === 'confirm-phase2') {
@@ -150,6 +152,9 @@ export class Game {
 
     const targetSel = document.getElementById('route-target');
     if (targetSel) targetSel.addEventListener('change', () => this._updateRoutePreview());
+
+    const fromSel = document.getElementById('route-from');
+    if (fromSel) fromSel.addEventListener('change', () => this._updateRoutePreview());
   }
 
   _isValidPhaseTransition(targetPhase) {
@@ -261,7 +266,7 @@ export class Game {
 
     const opt1 = document.createElement('option');
     opt1.value = `${planet.id}|planet`;
-    opt1.textContent = `🪐 ${planet.name} (ganzer Planet)`;
+    opt1.textContent = `🚠 ${planet.name} (ganzer Planet)`;
     sel.appendChild(opt1);
 
     (planet.factions || []).forEach(f => {
@@ -277,6 +282,82 @@ export class Game {
       optB.textContent = `🕶️ Schwarzmarkt von ${planet.name}`;
       sel.appendChild(optB);
     }
+  }
+
+  // Render dynamic ship selection checkboxes for route planner
+  _renderRouteShipSelection() {
+    const container = document.getElementById('route-ship-select');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    const availableShips = this.gameLoop.routeManager.getAvailableShipsForRoute();
+
+    if (availableShips.length === 0) {
+      container.innerHTML = '<div style="color:#888; font-size:12px; padding:8px;">Keine freien Schiffe im Hangar.</div>';
+      this._updateSelectedShipsCount(0);
+      return;
+    }
+
+    availableShips.forEach(ship => {
+      const def = this.config.getEntry('ships', ship.configId) || {};
+      const item = document.createElement('div');
+      item.className = 'ship-select-item';
+
+      item.innerHTML = `
+        <input type="checkbox" id="ship-sel-${ship.id}" data-ship-id="${ship.id}">
+        <div class="ship-info">
+          <strong>${def.name || ship.configId}</strong>
+          <div class="ship-stats">
+            Cargo: ${def.cargo_capacity || '?'} | Mil: ${def.military_power || '?'} | Alter: ${ship.age || 0}
+          </div>
+        </div>
+      `;
+
+      item.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          const cb = item.querySelector('input[type="checkbox"]');
+          cb.checked = !cb.checked;
+          this._updateRoutePreview();
+          this._updateSelectedShipsCount();
+        }
+      });
+
+      const checkbox = item.querySelector('input[type="checkbox"]');
+      checkbox.addEventListener('change', () => {
+        this._updateRoutePreview();
+        this._updateSelectedShipsCount();
+      });
+
+      container.appendChild(item);
+    });
+
+    this._updateSelectedShipsCount();
+  }
+
+  _updateSelectedShipsCount(count = null) {
+    const countEl = document.getElementById('selected-ships-count');
+    if (!countEl) return;
+
+    if (count !== null) {
+      countEl.textContent = count;
+      return;
+    }
+
+    const container = document.getElementById('route-ship-select');
+    if (!container) return;
+
+    const checked = container.querySelectorAll('input[type="checkbox"]:checked').length;
+    countEl.textContent = checked;
+  }
+
+  // Get currently selected ship IDs from the route planner checkboxes
+  _getSelectedShipIdsForRoute() {
+    const container = document.getElementById('route-ship-select');
+    if (!container) return [];
+
+    const checked = container.querySelectorAll('input[type="checkbox"]:checked');
+    return Array.from(checked).map(cb => cb.dataset.shipId);
   }
 
   _updateRoutePreview() {
@@ -295,18 +376,31 @@ export class Game {
     const [targetId, targetType] = targetSel.value.split('|');
     const emb = parseInt(embSel.value) || 0;
 
+    // FIXED: No more hardcoded fallback. Only use actually selected ships.
+    const selectedShipIds = this._getSelectedShipIdsForRoute();
+
+    if (selectedShipIds.length === 0) {
+      preview.innerHTML = `
+        <span style="color:#ff9f1c">Bitte mindestens ein Schiff auswählen.</span><br>
+        <span style="font-size:12px; color:#888;">Die Vorschau zeigt den erwarteten Profit basierend auf deinen ausgewählten Schiffen.</span>
+      `;
+      return;
+    }
+
     const tempRoute = {
       from: fromSel.value,
       targetId,
       targetType,
-      assignedShipIds: this.state.ownedShips.filter(s => !s.currentRouteId).slice(0, 2).map(s => s.id),
+      assignedShipIds: selectedShipIds,
       activeRounds: 2,
       embezzlementPercent: emb
     };
 
     try {
       const proj = this.gameLoop.routeManager.calculateProfit(tempRoute);
+      const shipCount = selectedShipIds.length;
       preview.innerHTML = `
+        <strong>${shipCount} Schiff(e) ausgewählt</strong><br>
         Erwarteter Firmen-Profit: <span style="color:#00d68f">${proj.companyProfit.toLocaleString()} Cr</span><br>
         Persönlicher Gewinn (${emb}%): <span style="color:#ff9f1c">${proj.personalProfit.toLocaleString()} Cr</span><br>
         Audit-Risiko ↑: <span style="color:#ff3b5c">+${proj.auditRiskIncrease}</span> &nbsp; Erfolgschance: ${(proj.successChance * 100).toFixed(0)}%
@@ -327,17 +421,19 @@ export class Game {
     }
 
     const [targetId, targetType] = targetVal.split('|');
-    const availableShips = this.gameLoop.routeManager.getAvailableShipsForRoute();
-    if (availableShips.length === 0) {
-      this._showToast('Kein freies Schiff im Hangar!', 'warning');
+
+    // FIXED: Strictly require user-selected ships. No more hardcoded fallback.
+    const shipIds = this._getSelectedShipIdsForRoute();
+
+    if (shipIds.length === 0) {
+      this._showToast('Bitte mindestens ein Schiff für die Route auswählen!', 'warning');
       return;
     }
 
-    const shipId = availableShips[0].id;
-
     try {
-      this.gameLoop.routeManager.planRoute(from, targetId, targetType, [shipId], emb);
-      this._showToast('Route geplant. Gute Entscheidung – oder auch nicht.', 'success');
+      this.gameLoop.routeManager.planRoute(from, targetId, targetType, shipIds, emb);
+      this._showToast(`Route mit ${shipIds.length} Schiff(en) geplant. Gute Entscheidung – oder auch nicht.`, 'success');
+      
       this.renderAll();
       this._updateHUD();
     } catch (e) {
@@ -349,6 +445,7 @@ export class Game {
     this._renderHangar();
     this._renderNPCs();
     this._populatePlanetSelects();
+    this._renderRouteShipSelection();
     this._drawStarMap();
     this._updateHUD();
     if (this.currentPhase === 2) this._renderPhase2();
@@ -488,6 +585,7 @@ export class Game {
     if (phase === 1) {
       document.getElementById('phase1-view').classList.remove('hidden');
       this.gameLoop.startPhase1();
+      this._renderRouteShipSelection();
     } else if (phase === 2) {
       document.getElementById('phase2-view').classList.remove('hidden');
       const p2 = this.gameLoop.endPhase1();
@@ -601,9 +699,6 @@ export class Game {
     this._updateHUD();
   }
 
-  /**
-   * P2 Fix #15: Cancel a route for a specific ship
-   */
   _cancelRouteForShip(shipId) {
     const ship = this.state.ownedShips.find(s => s.id === shipId);
     if (!ship || !ship.currentRouteId) {
