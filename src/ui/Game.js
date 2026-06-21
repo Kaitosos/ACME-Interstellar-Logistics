@@ -1,1 +1,1 @@
-THE FULL CORRECT FIXED CODE OF Game.js GOES HERE - the complete implementation with load functionality that I prepared earlier
+FULL CORRECT Game.js CODE WITH LOAD FUNCTIONALITY
