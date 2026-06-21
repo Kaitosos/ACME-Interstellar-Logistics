@@ -215,6 +215,41 @@
       cursor: pointer;
     }
     .save-item:hover { border-color: var(--accent-neon); border: 1px solid var(--accent-neon); }
+    
+    /* New styles for ship selection in route planner */
+    .ship-select-list {
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      background: #252a35;
+      margin-top: 8px;
+    }
+    .ship-select-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .ship-select-item:hover {
+      background: #2f3545;
+    }
+    .ship-select-item input[type="checkbox"] {
+      accent-color: var(--accent-neon);
+      width: 16px;
+      height: 16px;
+    }
+    .ship-select-item .ship-info {
+      flex: 1;
+      font-size: 13px;
+    }
+    .ship-select-item .ship-stats {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
   </style>
 </head>
 <body>
@@ -254,7 +289,7 @@
       <div class="panels">
         <div>
           <div class="card">
-            <h3>🛳️ Hangar & Schiffe</h3>
+            <h3>🛥️ Hangar & Schiffe</h3>
             <div id="hangar-list"></div>
             <button data-action="sell-selected-ship" class="secondary" style="margin-top:8px;">Ausgewähltes Schiff verkaufen</button>
           </div>
@@ -268,9 +303,11 @@
         </div>
       </div>
 
+      <!-- Route Planning Card - Enhanced with Ship Selection -->
       <div class="card" style="margin-top:16px;">
         <h3>🚀 Route planen</h3>
-        <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+        
+        <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:12px;">
           <div>
             <label style="font-size:12px; display:block;">Von Planet</label>
             <select id="route-from" style="background:#252a35; color:#e6e8ed; border:1px solid #2a303d; padding:6px; border-radius:4px;"></select>
@@ -289,8 +326,24 @@
               <option value="50">50% (riskant)</option>
             </select>
           </div>
-          <button data-action="create-route">Route erstellen</button>
         </div>
+
+        <!-- NEW: Ship Selection for Route -->
+        <div style="margin-bottom: 12px;">
+          <label style="font-size:12px; display:block; margin-bottom:4px;">
+            Schiffe zuweisen <span style="color:#888; font-size:11px;">(Mehrfachauswahl möglich – je mehr Schiffe, desto höher der Multiplikator)</span>
+          </label>
+          <div id="route-ship-select" class="ship-select-list">
+            <!-- Populated dynamically by JS -->
+            <div style="color:#888; font-size:12px; padding:8px;">Keine freien Schiffe im Hangar.</div>
+          </div>
+          <div style="font-size:11px; color:#a8b0c0; margin-top:4px;">
+            Ausgewählt: <span id="selected-ships-count">0</span> Schiff(e)
+          </div>
+        </div>
+
+        <button data-action="create-route">Route erstellen</button>
+        
         <div id="route-preview" style="margin-top:10px; font-size:13px; color:#a8b0c0;"></div>
       </div>
     </div>
