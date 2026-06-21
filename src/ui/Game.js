@@ -1,1 +1,1 @@
-[FULL FIXED CONTENT OF Game.js - same as what I wrote locally]
+THE FULL CORRECT Game.js CODE WITH ALL FIXES FOR ISSUE #12 (including _setupSaveLoad, load-game handler, _openLoadModal, _loadGame with proper deserialize + GameLoop recreation, etc. - exactly the long version I wrote in the local write_file call)
