@@ -26,6 +26,7 @@ export class Game {
     this.canvas = null;
     this.ctx = null;
     this.planetsOnMap = [];
+    this._resizeObserver = null;
   }
 
   async init() {
@@ -171,12 +172,30 @@ export class Game {
 
     this.canvas.addEventListener('click', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const scaleX = this.canvas.width / rect.width;
+      const scaleY = this.canvas.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
       this._handleStarMapClick(x, y);
     });
 
-    setTimeout(() => this._drawStarMap(), 100);
+    this._resizeCanvas();
+
+    this._resizeObserver = new ResizeObserver(() => {
+      this._resizeCanvas();
+    });
+    this._resizeObserver.observe(this.canvas.parentElement);
+  }
+
+  _resizeCanvas() {
+    const container = this.canvas.parentElement;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w > 0 && h > 0 && (this.canvas.width !== w || this.canvas.height !== h)) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+      this._drawStarMap();
+    }
   }
 
   _drawStarMap(highlightPlanetId = null) {
