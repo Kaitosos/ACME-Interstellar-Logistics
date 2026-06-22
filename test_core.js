@@ -99,7 +99,7 @@ if (failed > 0) {
 
 // ============================================================
 // GameState – Unit Tests (Issue #36)
-// Ziel: Roundtrip + RNG-State + komplexe Objekte + Robustheit bei partiellen Daten
+// Ziel: Roundtrip + RNG-State + komplexe Objekte + Version-Handling + Robustheit bei partiellen Daten
 // Wichtig für Save/Load-Stabilität. Keine Produktionsänderung.
 // ============================================================
 console.log('\n=== GameState Unit Tests (serialize/deserialize) ===');
@@ -183,18 +183,58 @@ gsTest('Komplexe Objekte (tradeRoutes, npcs, activeAffairs, universe) werden kor
   console.assert(state2.universe.planets.length === 1);
 });
 
-gsTest('Deserialize mit partiellen/fehlenden Daten verwendet sichere Defaults', () => {
+// ----------------------------------------------------
+// Version-Handling & echte Robustheit bei partiellen Daten (Issue #36)
+// ----------------------------------------------------
+
+gsTest('Version wird beim Deserialize ignoriert und auf 2 gesetzt', () => {
+  const oldSave = {
+    seed: 'v1-save',
+    rngState: new SeededRNG('v1-save').serialize(),
+    round: 5,
+    version: 1
+  };
+  const state = GameState.deserialize(oldSave, testBalance);
+  console.assert(state.version === 2, 'version sollte immer 2 sein');
+});
+
+gsTest('Deserialize mit wirklich partiellen Daten (fehlende Top-Level-Keys + RNG funktioniert)', () => {
   const partial = {
     seed: 'partial-seed',
     rngState: new SeededRNG('partial-seed').serialize(),
     round: 12,
     version: 2
-    // bewusst viele Felder weggelassen
   };
   const state = GameState.deserialize(partial, testBalance);
+
   console.assert(state.round === 12);
-  console.assert(Array.isArray(state.tradeRoutes));
+  console.assert(Array.isArray(state.tradeRoutes) && state.tradeRoutes.length === 0);
   console.assert(state.pendingTrainingModule === null);
+  console.assert(state.player && Array.isArray(state.player.activeAffairs));
+  console.assert(state.company && typeof state.company.capital === 'number');
+  console.assert(state.blackmarketMetrics && typeof state.blackmarketMetrics.dealsTotal === 'number');
+
+  // RNG muss nach partiellem Load weiter funktionieren
+  const r1 = state.rng.next();
+  const r2 = state.rng.next();
+  console.assert(typeof r1 === 'number' && typeof r2 === 'number');
+});
+
+gsTest('Fehlender rngState führt zu Runtime-Fehler (aktuelles Verhalten)', () => {
+  const broken = {
+    seed: 'broken-seed',
+    round: 3,
+    version: 2
+    // rngState absichtlich fehlend
+  };
+
+  let crashed = false;
+  try {
+    GameState.deserialize(broken, testBalance);
+  } catch (e) {
+    crashed = true;
+  }
+  console.assert(crashed === true, 'Erwartet: Crash bei fehlendem rngState');
 });
 
 console.log(`\nGameState Tests abgeschlossen: ${gsPassed} passed, ${gsFailed} failed`);
@@ -203,5 +243,4 @@ if (gsFailed > 0) {
   process.exit(1);
 }
 
-console.log('All core modules load and basic ops work. ✅');
 process.exit(0);
