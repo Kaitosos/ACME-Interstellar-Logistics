@@ -137,11 +137,19 @@ export class GameState {
     state.round = data.round;
     state.phase = data.phase || 1;
 
-    // company & player mit Fallback auf Constructor-Defaults (Struktur bleibt immer intakt)
-    state.company = data.company ? { ...data.company } : { ...state.company };
-    state.player = data.player 
-      ? { ...data.player, activeAffairs: Array.isArray(data.player.activeAffairs) ? [...data.player.activeAffairs] : [] }
-      : { ...state.player };
+    // company & player: Tiefer Merge mit Constructor-Defaults (Struktur immer intakt, auch bei leeren/teilweisen Objekten aus alten Saves)
+    state.company = {
+      ...state.company,  // Defaults zuerst
+      ...(data.company && typeof data.company === 'object' ? data.company : {})
+    };
+
+    state.player = {
+      ...state.player,   // Defaults zuerst
+      ...(data.player && typeof data.player === 'object' ? data.player : {}),
+      activeAffairs: Array.isArray(data?.player?.activeAffairs)
+        ? [...data.player.activeAffairs]
+        : []
+    };
 
     state.ownedShips = data.ownedShips || [];
     state.tradeRoutes = data.tradeRoutes || [];
