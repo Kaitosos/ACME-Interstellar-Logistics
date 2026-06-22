@@ -788,18 +788,41 @@ export class Game {
         const dateStr = new Date(save.date).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
         
         item.innerHTML = `
-          <div>
+          <div style="flex:1; min-width:0;">
             <strong>${save.name}</strong><br>
-            <span style="font-size:12px; color:#888;">Runde ${save.round} • ${dateStr}</span>
+            <span style="font-size:12px; color:#888;">Runde ${save.round} &bull; ${dateStr}</span>
           </div>
-          <button class="secondary" style="font-size:12px; padding:6px 14px;">Laden</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="secondary delete-save-btn" style="font-size:12px; padding:6px 10px; color:#ff3b5c; border-color:#ff3b5c;">L&ouml;schen</button>
+            <button class="secondary load-save-btn" style="font-size:12px; padding:6px 14px;">Laden</button>
+          </div>
         `;
         
-        const btn = item.querySelector('button');
-        btn.onclick = async (e) => {
+        const loadBtn = item.querySelector('.load-save-btn');
+        loadBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
           modal.classList.remove('active');
           await this._loadGame(save.name);
+        };
+
+        const deleteBtn = item.querySelector('.delete-save-btn');
+        deleteBtn.onclick = async (e) => {
+          e.stopImmediatePropagation();
+          if (!confirm(`Spielstand "${save.name}" wirklich l\u00f6schen?`)) return;
+          try {
+            await this.saveManager.deleteSave(save.name);
+            item.style.transition = 'opacity 0.2s ease';
+            item.style.opacity = '0';
+            setTimeout(() => {
+              item.remove();
+              if (listContainer.children.length === 0) {
+                listContainer.innerHTML = '<p style="color:#888; padding:12px;">Keine Spielst\u00e4nde mehr vorhanden.</p>';
+              }
+            }, 200);
+            this._showToast(`Spielstand "${save.name}" gel\u00f6scht.`, 'info');
+          } catch (err) {
+            this._showToast('Fehler beim L\u00f6schen: ' + err.message, 'error');
+          }
         };
         
         item.onclick = async () => {
@@ -825,26 +848,31 @@ export class Game {
         return;
       }
 
+      const CURRENT_VERSION = 2;
+      if (data.version && data.version > CURRENT_VERSION) {
+        this._showToast('Spielstand stammt aus einer neueren Spielversion und kann nicht geladen werden.', 'warning');
+        return;
+      }
+
       const newState = GameState.deserialize(data, this.config.get('balance'));
 
       this.state = newState;
       this.gameLoop = new GameLoop(this.state, this.config, this.state.rng, this.eventBus);
 
-      this.currentPhase = 1;
+      const savedPhase = this.state.phase || 1;
+      this.currentPhase = savedPhase;
       this.selectedShipForSell = null;
       this.selectedPlanetForRoute = null;
 
       this.renderAll();
-      this._updateHUD();
-      this._drawStarMap();
 
       document.querySelectorAll('#phase1-view, #phase2-view, #phase3-view').forEach(el => el.classList.add('hidden'));
-      document.getElementById('phase1-view').classList.remove('hidden');
-      document.querySelectorAll('.phase-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.phase) === 1));
+      document.getElementById(`phase${savedPhase}-view`).classList.remove('hidden');
+      document.querySelectorAll('.phase-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.phase) === savedPhase));
 
-      this._showToast(`Spielstand "${saveName}" erfolgreich geladen. Der Vorstand hat Sie vermisst.`, 'success', 5500);
+      this._showToast(`Spielstand "${saveName}" geladen (Runde ${this.state.round}, Phase ${savedPhase}).`, 'success', 5500);
 
-      console.log('%c[ACME] Game successfully loaded from save:', 'color:#00f0ff', saveName, 'Round:', this.state.round);
+      console.log('%c[ACME] Game loaded:', 'color:#00f0ff', saveName, 'Round:', this.state.round, 'Phase:', savedPhase);
     } catch (e) {
       console.error('[ACME Load Error]', e);
       this._showToast('Kritischer Fehler beim Laden: ' + e.message, 'error');
