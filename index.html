@@ -252,6 +252,32 @@
       color: var(--text-secondary);
     }
 
+    /* Polish für Multi-Ship-Auswahl (Issue #45) – visueller Selected-State + besseres Empty-State + Keyboard-Feedback */
+    .ship-select-item {
+      transition: background 0.1s ease, border-color 0.1s ease;
+      border: 1px solid transparent;
+    }
+    .ship-select-item:hover {
+      background: #2f3545;
+      border-color: var(--accent-neon);
+    }
+    .ship-select-item.checked {
+      background: #252f3f;
+      border: 1px solid var(--accent-neon);
+    }
+    .ship-select-item.checked:hover {
+      background: #2a3545;
+    }
+
+    .ship-select-empty {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #888;
+      font-size: 12px;
+      padding: 12px 8px;
+    }
+
     /* === Refactored from inline styles for better maintainability & consistency === */
     .ship-action-btn {
       float: right;
