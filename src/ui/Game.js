@@ -51,7 +51,7 @@ export class Game {
 
     this._setupEventDelegation();
     this._setupStarMap();
-    this._setupSaveLoad();
+    await this._setupSaveLoad();
 
     this.renderAll();
     this._updateHUD();
@@ -135,6 +135,8 @@ export class Game {
         this._endRound();
       } else if (action === 'save-game') {
         this._saveGame();
+      } else if (action === 'load-game') {
+        this._openLoadModal();
       } else if (action === 'retire') {
         this._retire();
       } else if (action === 'interact-npc') {
@@ -755,7 +757,98 @@ export class Game {
     this._showToast('Spielstand gespeichert.', 'success');
   }
 
-  async _setupSaveLoad() {
+    async _setupSaveLoad() {
+    await this.saveManager.init();
+    console.log('%c[ACME] Save/Load ready (IndexedDB initialized)', 'color:#00d68f');
+  }
+
+  async _openLoadModal() {
+    const modal = document.getElementById('load-modal');
+    const listContainer = document.getElementById('load-list');
+    if (!modal || !listContainer) {
+      this._showToast('Load-Modal nicht gefunden.', 'error');
+      return;
+    }
+
+    listContainer.innerHTML = '<p style="color:#888; padding:12px;">Lade verfügbare Spielstände...</p>';
+
+    try {
+      const saves = await this.saveManager.listSaves();
+      listContainer.innerHTML = '';
+
+      if (saves.length === 0) {
+        listContainer.innerHTML = '<p style="color:#888; padding:12px;">Keine Spielstände gefunden. Speichere zuerst ein Spiel!</p>';
+        modal.classList.add('active');
+        return;
+      }
+
+      saves.forEach(save => {
+        const item = document.createElement('div');
+        item.className = 'save-item';
+        const dateStr = new Date(save.date).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+        
+        item.innerHTML = `
+          <div>
+            <strong>${save.name}</strong><br>
+            <span style="font-size:12px; color:#888;">Runde ${save.round} • ${dateStr}</span>
+          </div>
+          <button class="secondary" style="font-size:12px; padding:6px 14px;">Laden</button>
+        `;
+        
+        const btn = item.querySelector('button');
+        btn.onclick = async (e) => {
+          e.stopImmediatePropagation();
+          modal.classList.remove('active');
+          await this._loadGame(save.name);
+        };
+        
+        item.onclick = async () => {
+          modal.classList.remove('active');
+          await this._loadGame(save.name);
+        };
+        
+        listContainer.appendChild(item);
+      });
+    } catch (e) {
+      console.error(e);
+      listContainer.innerHTML = `<p style="color:#ff3b5c; padding:12px;">Fehler beim Abrufen der Spielstände: ${e.message}</p>`;
+    }
+
+    modal.classList.add('active');
+  }
+
+  async _loadGame(saveName) {
+    try {
+      const data = await this.saveManager.load(saveName);
+      if (!data) {
+        this._showToast('Spielstand nicht gefunden oder beschädigt.', 'error');
+        return;
+      }
+
+      const newState = GameState.deserialize(data, this.config.get('balance'));
+
+      this.state = newState;
+      this.gameLoop = new GameLoop(this.state, this.config, this.state.rng, this.eventBus);
+
+      this.currentPhase = 1;
+      this.selectedShipForSell = null;
+      this.selectedPlanetForRoute = null;
+
+      this.renderAll();
+      this._updateHUD();
+      this._drawStarMap();
+
+      document.querySelectorAll('#phase1-view, #phase2-view, #phase3-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById('phase1-view').classList.remove('hidden');
+      document.querySelectorAll('.phase-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.phase) === 1));
+
+      this._showToast(`Spielstand "${saveName}" erfolgreich geladen. Der Vorstand hat Sie vermisst.`, 'success', 5500);
+
+      console.log('%c[ACME] Game successfully loaded from save:', 'color:#00f0ff', saveName, 'Round:', this.state.round);
+    } catch (e) {
+      console.error('[ACME Load Error]', e);
+      this._showToast('Kritischer Fehler beim Laden: ' + e.message, 'error');
+    }
   }
 
   _retire() {
