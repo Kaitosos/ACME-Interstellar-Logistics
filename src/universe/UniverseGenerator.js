@@ -11,16 +11,19 @@ export class UniverseGenerator {
   }
 
   generate() {
-    const planetTypes = this.config.get('planet_types').entries || [];
-    const factionDefs = this.config.get('factions').entries || [];
-    const govTypes = this.config.get('government_types').entries || [];
+    const planetTypes = this.config.get('planet_types')?.entries || [];
+    const factionDefs = this.config.get('factions')?.entries || [];
+    const govTypes = this.config.get('government_types')?.entries || [];
 
-    const count = this.rng.nextInt(
-      this.balance.universe_generation.planet_count_min,
-      this.balance.universe_generation.planet_count_max
-    );
+    const planetCountMin = this.balance?.universe_generation?.planet_count_min || 3;
+    const planetCountMax = this.balance?.universe_generation?.planet_count_max || 7;
 
-    const planets = [];
+    if (planetTypes.length === 0) {
+      console.warn('[UniverseGenerator] No planet types in config. Generating minimal universe.');
+      return { planets: [], distances: {} };
+    }
+
+    const count = this.rng.nextInt(planetCountMin, planetCountMax);
     const usedTypes = new Set();
 
     for (let i = 0; i < count; i++) {
@@ -51,8 +54,8 @@ export class UniverseGenerator {
       };
 
       const numFactions = this.rng.nextInt(
-        this.balance.universe_generation.faction_per_planet_min,
-        this.balance.universe_generation.faction_per_planet_max
+        this.balance?.universe_generation?.faction_per_planet_min || 1,
+        this.balance?.universe_generation?.faction_per_planet_max || 2
       );
       const shuffledFactions = this.rng.shuffle(factionDefs);
       for (let f = 0; f < Math.min(numFactions, shuffledFactions.length); f++) {
