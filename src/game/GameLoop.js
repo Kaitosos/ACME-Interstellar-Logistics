@@ -66,9 +66,10 @@ export class GameLoop {
     const routeResults = this.routeManager.executeAllRoutes();
     this.state.advanceRound();
 
-    this.state.ownedShips.forEach(ship => {
+    this.state.ownedShips?.forEach(ship => {
       const shipDef = this.config.getEntry('ships', ship.configId);
-      const maint = (shipDef?.maintenance_per_round || 2000) * (ship.idleRounds > (this.state.balance.trade_routes.idle_penalty_start_round || 5) ? (this.state.balance.trade_routes.idle_maintenance_multiplier || 1.6) : 1);
+      const tradeRouteCfg = this.state.balance?.trade_routes || {};
+      const maint = (shipDef?.maintenance_per_round || 2000) * (ship.idleRounds > (tradeRouteCfg.idle_penalty_start_round || 5) ? (tradeRouteCfg.idle_maintenance_multiplier || 1.6) : 1);
       this.state.company.capital = Math.max(0, this.state.company.capital - Math.floor(maint));
     });
 

@@ -61,8 +61,8 @@ export class RouteManager {
   }
 
   calculateProfit(route) {
-    // ... (unchanged for this fix)
-    const profitCfg = this.state.balance.profit;
+    const profitCfg = this.state?.balance?.profit;
+    if (!profitCfg) return { companyProfit: 0, personalProfit: 0, auditRiskIncrease: 0, successChance: 0.5 };
     const base = profitCfg.base_profit_per_segment || 950;
 
     const ships = route.assignedShipIds.map(id => this.state.ownedShips.find(s => s.id === id)).filter(Boolean);
@@ -78,9 +78,9 @@ export class RouteManager {
       return sum + (shipDef?.military_power || 5);
     }, 0);
 
-    const planet = this.state.universe.planets.find(p => p.id === route.from) || this.state.universe.planets[0];
-    const distance = this.state.universe.distances[`${route.from}:${route.targetId}`] || 
-                     this.state.universe.distances[`${route.targetId}:${route.from}`] || 5;
+    const planet = this.state.universe?.planets?.find(p => p.id === route.from) || this.state.universe?.planets?.[0];
+    const distance = this.state.universe?.distances?.[`${route.from}:${route.targetId}`] || 
+                     this.state.universe?.distances?.[`${route.targetId}:${route.from}`] || 5;
 
     const context = {
       base_profit: base,
@@ -124,7 +124,11 @@ export class RouteManager {
 
   executeAllRoutes() {
     const results = [];
-    const profitCfg = this.state.balance.profit;
+    const profitCfg = this.state?.balance?.profit;
+    if (!profitCfg) {
+      this.eventBus.emit('routes:executed', { results });
+      return results;
+    }
 
     for (const route of this.state.tradeRoutes.filter(r => r.status === 'active')) {
       route.activeRounds = (route.activeRounds || 0) + 1;
@@ -137,9 +141,10 @@ export class RouteManager {
         this.state.player.wealth += proj.personalProfit;
         this.state.player.corruptionScore = Math.min(100, this.state.player.corruptionScore + Math.floor(proj.auditRiskIncrease / 3));
         this.state.company.boardConfidence = Math.min(100, this.state.company.boardConfidence + 
-          (proj.companyProfit > 0 ? (this.state.balance.board_confidence.gain_per_profitable_route || 2) : 0));
+          (proj.companyProfit > 0 ? (this.state.balance?.board_confidence?.gain_per_profitable_route || 2) : 0));
 
         if (route.targetType === 'blackmarket') {
+          if (!this.state.blackmarketMetrics) this.state.blackmarketMetrics = { dealsTotal: 0, consecutiveDeals: 0, lastDealRound: 0, riskLevel: 0, dealsPerFaction: {} };
           this.state.blackmarketMetrics.dealsTotal++;
           this.state.blackmarketMetrics.consecutiveDeals = (this.state.blackmarketMetrics.consecutiveDeals || 0) + 1;
           this.state.blackmarketMetrics.lastDealRound = this.state.round;
@@ -166,7 +171,7 @@ export class RouteManager {
       }
     }
 
-    this.state.ownedShips.forEach(ship => {
+    this.state.ownedShips?.forEach(ship => {
       if (!ship.currentRouteId) {
         ship.idleRounds = (ship.idleRounds || 0) + 1;
       } else {

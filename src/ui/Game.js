@@ -60,8 +60,10 @@ export class Game {
 
     setTimeout(() => {
       if (this.state.tradeRoutes.length === 0 && this.state.ownedShips.length > 0) {
-        const from = this.state.universe.planets[0].id;
-        const to = this.state.universe.planets[1].id;
+        const planets = this.state.universe?.planets;
+        if (!planets || planets.length < 2) return;
+        const from = planets[0].id;
+        const to = planets[1].id;
         this.gameLoop.routeManager.planRoute(from, to, 'planet', [this.state.ownedShips[0].id], 10);
         this.renderAll();
       }
@@ -71,14 +73,16 @@ export class Game {
   }
 
   _applyStartingPath(pathId) {
-    const paths = this.config.get('starting_paths').paths || [];
+    const pathsCfg = this.config.get('starting_paths');
+    const paths = pathsCfg?.paths || [];
     const path = paths.find(p => p.id === pathId) || paths[0];
     if (!path) return;
 
     const capital = this.state.seniorMode && path.senior_mode_override ? path.senior_mode_override.starting_capital : path.starting_capital;
-    this.state.company.capital = capital;
+    this.state.company.capital = capital ?? this.state.company.capital;
 
     const shipIds = this.state.seniorMode && path.senior_mode_override ? path.senior_mode_override.starting_ships : path.starting_ships;
+    if (!shipIds || !Array.isArray(shipIds)) return;
     shipIds.forEach((cfgId, idx) => {
       this.state.ownedShips.push({
         id: `ship_start_${idx}`,
@@ -533,22 +537,25 @@ export class Game {
 
   _populatePlanetSelects() {
     const fromSel = document.getElementById('route-from');
-    if (!fromSel || !this.state.universe.planets) return;
+    const planets = this.state.universe?.planets;
+    if (!fromSel || !planets) return;
 
     fromSel.innerHTML = '';
-    this.state.universe.planets.forEach(p => {
+    planets.forEach(p => {
       const opt = document.createElement('option');
       opt.value = p.id;
       opt.textContent = p.name;
       fromSel.appendChild(opt);
     });
 
-    if (this.state.universe.planets.length > 0) {
-      this._populateRouteTargetSelect(this.state.universe.planets[0]);
+    if (planets.length > 0) {
+      this._populateRouteTargetSelect(planets[0]);
     }
   }
 
   _updateHUD() {
+    if (!this.state?.company || !this.state?.player) return;
+
     const roundEl = document.getElementById('round-value');
     if (roundEl) roundEl.textContent = this.state.round;
 
@@ -561,7 +568,7 @@ export class Game {
       boardGauge.className = `gauge-fill ${board < 30 ? 'danger-zone' : board < 55 ? 'warning-zone' : 'good-zone'}`;
     }
 
-    const audit = Math.min(100, Math.floor(this.state.player.corruptionScore * 0.9 + this.state.blackmarketMetrics.riskLevel));
+    const audit = Math.min(100, Math.floor(this.state.player.corruptionScore * 0.9 + (this.state.blackmarketMetrics?.riskLevel || 0)));
     const auditVal = document.getElementById('audit-value');
     if (auditVal) auditVal.textContent = audit;
     const auditGauge = document.getElementById('audit-gauge');
@@ -571,10 +578,10 @@ export class Game {
     }
 
     const wealthEl = document.getElementById('wealth-value');
-    if (wealthEl) wealthEl.textContent = Math.floor(this.state.player.wealth).toLocaleString();
+    if (wealthEl) wealthEl.textContent = Math.floor(this.state.player.wealth || 0).toLocaleString();
 
     const capEl = document.getElementById('capital-value');
-    if (capEl) capEl.textContent = Math.floor(this.state.company.capital).toLocaleString();
+    if (capEl) capEl.textContent = Math.floor(this.state.company.capital || 0).toLocaleString();
 
     this._updateNewsTicker();
   }
@@ -584,10 +591,12 @@ export class Game {
     if (!ticker) return;
 
     const flavor = this.config.get('flavor_text');
+    if (!flavor || !flavor.news_ticker || flavor.news_ticker.length === 0) return;
     let msg = flavor.news_ticker[this.state.round % flavor.news_ticker.length] || flavor.news_ticker[0];
 
     if (this.state.player.corruptionScore > 38 || this.state.getActiveAffairsCount() > 0) {
       const personalPool = flavor.personal_news || [];
+      if (personalPool.length === 0) return;
       if (personalPool.length > 0 && this.state.rng.next() > 0.5) {
         let pmsg = personalPool[this.state.round % personalPool.length];
         if (this.state.player.activeAffairs.length > 0) {
@@ -928,7 +937,9 @@ export class Game {
   }
 
   _showGameOver(type) {
-    const flavor = this.config.get('flavor_text').game_over;
+    const flavorConfig = this.config.get('flavor_text');
+    const flavor = flavorConfig?.game_over;
+    if (!flavor) return;
     let msg = flavor[type] || flavor.fired;
     if (type === 'personal_scandal') msg = flavor.personal_scandal || msg;
 
@@ -945,7 +956,8 @@ export class Game {
   }
 
   _showTrainingModule(moduleId) {
-    const modules = this.config.get('training_modules').modules || {};
+    const modulesCfg = this.config.get('training_modules');
+    const modules = modulesCfg?.modules || {};
     const mod = modules[moduleId];
     if (!mod) return;
 
@@ -958,7 +970,11 @@ export class Game {
     let pageIndex = 0;
 
     const showPage = () => {
-      const page = mod.pages[pageIndex];
+      const page = mod.pages?.[pageIndex];
+      if (!page) {
+        modal.classList.remove('active');
+        return;
+      }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
       nextBtn.textContent = pageIndex < mod.pages.length - 1 ? 'Weiter' : 'Modul abschließen';
     };

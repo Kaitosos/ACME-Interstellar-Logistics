@@ -15,7 +15,12 @@ export class NPCManager {
   }
 
   generateStartingNPCs(count = 4) {
-    const archetypes = this.config.get('npc_archetypes').entries || [];
+    const archetypes = this.config.get('npc_archetypes')?.entries || [];
+    if (archetypes.length === 0) {
+      console.warn('[NPCManager] No archetypes found in config. Skipping NPC generation.');
+      this.state.npcs = [];
+      return [];
+    }
     const npcs = [];
     for (let i = 0; i < count; i++) {
       const arch = this.rng.pick(archetypes) || archetypes[0];
@@ -59,7 +64,7 @@ export class NPCManager {
       result.message = `${npc.name} wurde sabotiert. Die Kompetenz leidet. Der Vorstand bemerkt Unruhe.`;
     } 
     else if (interactionType === 'seduce') {
-      const scandalCfg = this.state.balance.personal_scandals || {};
+      const scandalCfg = this.state.balance?.personal_scandals || {};
       const context = {
         seduction_vulnerability: npc.seductionVulnerability,
         corruption_score: this.state.player.corruptionScore,

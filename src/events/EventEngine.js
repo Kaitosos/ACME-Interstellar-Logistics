@@ -11,7 +11,8 @@ export class EventEngine {
   }
 
   checkTriggers() {
-    const allEvents = this.config.get('events').entries || [];
+    const eventsCfg = this.config.get('events');
+    const allEvents = eventsCfg?.entries || [];
     const active = [];
 
     for (const ev of allEvents) {
