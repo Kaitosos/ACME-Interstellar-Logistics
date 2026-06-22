@@ -47,6 +47,7 @@ export class GameState {
     this.seenHelps = [];
     this.discoveryLog = [];
     this.log = []; // Game log entries
+    this.pendingTrainingModule = null; // Wird von OnboardingManager gesetzt, in _endRound() von Game.js verbraucht. Fehlte bisher in serialize/deserialize.
     this.activeEvents = []; // Current Phase 3 events
     this.seniorMode = false;
 
@@ -109,6 +110,7 @@ export class GameState {
       seenHelps: [...this.seenHelps],
       discoveryLog: [...this.discoveryLog],
       log: [...this.log],
+      pendingTrainingModule: this.pendingTrainingModule,
       seniorMode: this.seniorMode,
       universe: {
         planets: this.universe.planets.map(p => ({ ...p })),
@@ -136,6 +138,7 @@ export class GameState {
     state.seenHelps = data.seenHelps || [];
     state.discoveryLog = data.discoveryLog || [];
     state.log = data.log || [];
+    state.pendingTrainingModule = data.pendingTrainingModule || null;
     state.seniorMode = !!data.seniorMode;
     if (data.universe) {
       state.universe.planets = data.universe.planets || [];
