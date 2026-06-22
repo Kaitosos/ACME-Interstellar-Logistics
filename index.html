@@ -96,7 +96,8 @@
       border-radius: 8px;
       position: relative;
       overflow: hidden;
-      height: 520px;
+      aspect-ratio: 1100 / 520;
+      min-height: 280px;
       margin-bottom: 16px;
     }
     canvas#starmap {
@@ -283,7 +284,7 @@
   <main>
     <div id="phase1-view">
       <div class="starmap-container">
-        <canvas id="starmap" width="1100" height="520"></canvas>
+        <canvas id="starmap"></canvas>
       </div>
       
       <div class="panels">
