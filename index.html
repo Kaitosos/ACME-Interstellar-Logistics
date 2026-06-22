@@ -251,6 +251,47 @@
       font-size: 11px;
       color: var(--text-secondary);
     }
+
+    /* === Refactored from inline styles for better maintainability & consistency === */
+    .ship-action-btn {
+      float: right;
+      font-size: 11px;
+      padding: 2px 8px;
+    }
+    .ship-action-btn.cancel-route {
+      background: #ff9f1c;
+      color: #111;
+      border-color: #ff9f1c;
+    }
+    .npc-action-btn {
+      font-size: 11px;
+      padding: 3px 8px;
+    }
+    .phase3-event-card {
+      margin-bottom: 12px;
+    }
+    .route-preview {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #a8b0c0;
+    }
+    .game-over-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .game-over-content {
+      max-width: 520px;
+      text-align: center;
+      padding: 40px 30px;
+      background: #1f242e;
+      border: 1px solid #ff3b5c;
+      border-radius: 8px;
+    }
   </style>
 </head>
 <body>
@@ -345,7 +386,7 @@
 
         <button data-action="create-route">Route erstellen</button>
         
-        <div id="route-preview" style="margin-top:10px; font-size:13px; color:#a8b0c0;"></div>
+        <div id="route-preview" class="route-preview"></div>
       </div>
     </div>
 
