@@ -120,12 +120,29 @@ export class GameState {
   }
 
   static deserialize(data, balanceConfig) {
+    // Robustheit gegen fehlende oder ungültige Save-Daten (z.B. alte Versionen oder korrupte Saves)
+    // Verhindert: Crash bei fehlendem rngState + leere player/company Objekte (die später .activeAffairs etc. crashen lassen)
+    if (!data || typeof data !== 'object') {
+      console.warn('[GameState.deserialize] Ungültige oder fehlende Daten – frischer State wird erstellt.');
+      return new GameState('fallback-seed', balanceConfig);
+    }
+
     const state = new GameState(data.seed, balanceConfig);
-    state.rng = SeededRNG.deserialize(data.rngState);
+
+    // rngState explizit prüfen (vermeidet direkten Crash in SeededRNG.deserialize(undefined))
+    state.rng = (data.rngState && typeof data.rngState === 'object')
+      ? SeededRNG.deserialize(data.rngState)
+      : state.rng;
+
     state.round = data.round;
     state.phase = data.phase || 1;
-    state.company = { ...data.company };
-    state.player = { ...data.player };
+
+    // company & player mit Fallback auf Constructor-Defaults (Struktur bleibt immer intakt)
+    state.company = data.company ? { ...data.company } : { ...state.company };
+    state.player = data.player 
+      ? { ...data.player, activeAffairs: Array.isArray(data.player.activeAffairs) ? [...data.player.activeAffairs] : [] }
+      : { ...state.player };
+
     state.ownedShips = data.ownedShips || [];
     state.tradeRoutes = data.tradeRoutes || [];
     state.npcs = data.npcs || [];
@@ -140,10 +157,17 @@ export class GameState {
     state.log = data.log || [];
     state.pendingTrainingModule = data.pendingTrainingModule || null;
     state.seniorMode = !!data.seniorMode;
+
     if (data.universe) {
       state.universe.planets = data.universe.planets || [];
       state.universe.distances = data.universe.distances || {};
     }
+
+    // Version wird jetzt berücksichtigt (bisher komplett ignoriert – nützlich für spätere Migrationen)
+    if (typeof data.version === 'number') {
+      state.version = data.version;
+    }
+
     return state;
   }
 }
