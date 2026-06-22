@@ -319,7 +319,11 @@ export class Game {
     const availableShips = this.gameLoop.routeManager.getAvailableShipsForRoute();
 
     if (availableShips.length === 0) {
-      container.innerHTML = '<div style="color:#888; font-size:12px; padding:8px;">Keine freien Schiffe im Hangar.</div>';
+      container.innerHTML = `
+        <div class="ship-select-empty">
+          <span>🚀</span>
+          <span>Keine freien Schiffe verfügbar.<br><small>Schließe laufende Routen ab oder kaufe neue Schiffe.</small></span>
+        </div>`;
       this._updateSelectedShipsCount(0);
       return;
     }
@@ -328,6 +332,9 @@ export class Game {
       const def = this.config.getEntry('ships', ship.configId) || {};
       const item = document.createElement('div');
       item.className = 'ship-select-item';
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('role', 'checkbox');
+      item.setAttribute('aria-checked', 'false');
 
       item.innerHTML = `
         <input type="checkbox" id="ship-sel-${ship.id}" data-ship-id="${ship.id}">
@@ -343,6 +350,8 @@ export class Game {
         if (e.target.tagName !== 'INPUT') {
           const cb = item.querySelector('input[type="checkbox"]');
           cb.checked = !cb.checked;
+          item.classList.toggle('checked', cb.checked);
+          item.setAttribute('aria-checked', cb.checked);
           this._updateRoutePreview();
           this._updateSelectedShipsCount();
         }
@@ -350,8 +359,23 @@ export class Game {
 
       const checkbox = item.querySelector('input[type="checkbox"]');
       checkbox.addEventListener('change', () => {
+        item.classList.toggle('checked', checkbox.checked);
+        item.setAttribute('aria-checked', checkbox.checked);
         this._updateRoutePreview();
         this._updateSelectedShipsCount();
+      });
+
+      // Keyboard-Support (Space/Enter) für beste UX und Accessibility
+      item.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          const cb = item.querySelector('input[type="checkbox"]');
+          cb.checked = !cb.checked;
+          item.classList.toggle('checked', cb.checked);
+          item.setAttribute('aria-checked', cb.checked);
+          this._updateRoutePreview();
+          this._updateSelectedShipsCount();
+        }
       });
 
       container.appendChild(item);
