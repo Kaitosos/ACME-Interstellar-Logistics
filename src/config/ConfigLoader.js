@@ -1,12 +1,14 @@
 /**
  * ConfigLoader - Lädt alle JSON-Configs, validiert minimal und stellt read-only Registry bereit.
- * In Browser: Nutzt fetch. In Tests: Kann mit Node fs mocken.
+ * Events werden jetzt über den neuen EventLoader mit mandatory Manifest geladen.
  */
+import { EventLoader } from './EventLoader.js';
+
 export class ConfigLoader {
   static async loadAll(basePath = './config/') {
     const files = [
       'balance.json', 'planet_types.json', 'government_types.json', 'factions.json',
-      'events.json', 'npc_archetypes.json', 'ships.json', 'flavor_text.json',
+      'npc_archetypes.json', 'ships.json', 'flavor_text.json',
       'ui_text.json', 'onboarding.json', 'training_modules.json', 'starting_paths.json'
     ];
 
@@ -23,6 +25,10 @@ export class ConfigLoader {
         configs[file.replace('.json', '')] = { entries: [], _schema: 'missing' };
       }
     }
+
+    // Events jetzt dynamisch über Manifest + Subfolders laden (Manifest ist Pflicht)
+    configs['events'] = await EventLoader.loadEvents(basePath);
+
     return new ConfigRegistry(configs);
   }
 
