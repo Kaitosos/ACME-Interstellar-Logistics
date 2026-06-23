@@ -5,6 +5,7 @@ import { FormulaEvaluator } from './src/core/FormulaEvaluator.js';
 import { GameState } from './src/core/GameState.js';
 import { RouteManager } from './src/trade/RouteManager.js';
 import { EventEngine } from './src/events/EventEngine.js';
+import { SaveManager } from './src/storage/SaveManager.js';
 
 console.log('=== ACME Core Test ===');
 
@@ -449,8 +450,7 @@ function createMockEventEngine(overrides = {}) {
                     success_chance: 0.6,
                     success_effects: { company_reputation: 10 },
                     failure_effects: { flavor: 'Fehlschlag', game_over_chance: 0.3, game_over_type: 'prison' }
-                  }
-                ]
+                }
               ]
             },
             {
@@ -580,4 +580,205 @@ if (eeFailed > 0) {
   process.exit(1);
 }
 
-process.exit(0);
+// ============================================================
+// SaveManager – Unit Tests (Issue #38)
+// Ziel: save/load Roundtrip, listSaves() Sortierung + Inhalt, deleteSave(),
+//       Verhalten bei nicht-existierenden Saves, korrekte Initialisierung
+// Keine Produktionsänderung. Nur Tests im exakt bestehenden Stil.
+// Leichtgewichtiger IndexedDB-Mock (nur für Node-Tests, selbst-dokumentierend).
+// ============================================================
+
+// --- Minimaler, robuster IndexedDB-Mock für SaveManager-Tests ---
+function createMockIndexedDBForTests() {
+  const dbs = new Map(); // dbName -> { stores: { [name]: Map }, objectStoreNames: Set }
+
+  function getDBState(dbName) {
+    if (!dbs.has(dbName)) {
+      dbs.set(dbName, {
+        stores: {},
+        objectStoreNames: new Set()
+      });
+    }
+    return dbs.get(dbName);
+  }
+
+  return {
+    open(dbName, version = 1) {
+      const request = {
+        onupgradeneeded: null,
+        onsuccess: null,
+        onerror: null,
+        result: null
+      };
+
+      queueMicrotask(() => {
+        const dbState = getDBState(dbName);
+        const db = {
+          objectStoreNames: {
+            contains: (name) => dbState.objectStoreNames.has(name)
+          },
+          createObjectStore(name, options = {}) {
+            if (!dbState.stores[name]) {
+              dbState.stores[name] = new Map();
+            }
+            dbState.objectStoreNames.add(name);
+            return { name };
+          },
+          transaction(storeNames, mode) {
+            const tx = {
+              oncomplete: null,
+              onerror: null
+            };
+
+            tx.objectStore = (storeName) => {
+              const storeMap = dbState.stores[storeName] || new Map();
+              return {
+                put(value) {
+                  if (value && typeof value.name !== 'undefined') {
+                    storeMap.set(value.name, value);
+                  }
+                  const putReq = { onsuccess: null, onerror: null };
+                  queueMicrotask(() => {
+                    if (putReq.onsuccess) putReq.onsuccess({ target: putReq });
+                    if (tx.oncomplete) tx.oncomplete();
+                  });
+                  return putReq;
+                },
+                get(key) {
+                  const record = storeMap.get(key) || null;
+                  const getReq = { result: record, onsuccess: null, onerror: null };
+                  queueMicrotask(() => {
+                    if (getReq.onsuccess) getReq.onsuccess({ target: getReq });
+                  });
+                  return getReq;
+                },
+                getAll() {
+                  const allRecords = Array.from(storeMap.values());
+                  const getAllReq = { result: allRecords, onsuccess: null, onerror: null };
+                  queueMicrotask(() => {
+                    if (getAllReq.onsuccess) getAllReq.onsuccess({ target: getAllReq });
+                  });
+                  return getAllReq;
+                },
+                delete(key) {
+                  storeMap.delete(key);
+                  const delReq = { onsuccess: null, onerror: null };
+                  queueMicrotask(() => {
+                    if (delReq.onsuccess) delReq.onsuccess({ target: delReq });
+                    if (tx.oncomplete) tx.oncomplete();
+                  });
+                  return delReq;
+                }
+              };
+            };
+
+            return tx;
+          }
+        };
+
+        if (request.onupgradeneeded) {
+          request.onupgradeneeded({ target: { result: db } });
+        }
+
+        request.result = db;
+        if (request.onsuccess) {
+          request.onsuccess({ target: request });
+        }
+      });
+
+      return request;
+    }
+  };
+}
+
+// Aktiviere Mock vor dem ersten SaveManager-Import (Node hat keine native IndexedDB)
+globalThis.indexedDB = createMockIndexedDBForTests();
+
+// --- SaveManager Unit Tests ---
+(async () => {
+  console.log('\n=== SaveManager Unit Tests (Issue #38) ===');
+
+  let smPassed = 0;
+  let smFailed = 0;
+
+  async function smTest(name, fn) {
+    try {
+      await fn();
+      console.log(`✅ ${name}`);
+      smPassed++;
+    } catch (e) {
+      console.error(`❌ ${name}\n   ${e.message}`);
+      smFailed++;
+    }
+  }
+
+  // 1. save() + load() Roundtrip
+  await smTest('save() + load() Roundtrip mit gameState.round', async () => {
+    const sm = new SaveManager('test_roundtrip_' + Date.now());
+    const gameState = { round: 42, company: { capital: 123456 } };
+    await sm.save('slot1', gameState);
+    const loaded = await sm.load('slot1');
+    assert.ok(loaded, 'loaded should exist');
+    assert.strictEqual(loaded.round, 42);
+    assert.strictEqual(loaded.company.capital, 123456);
+  });
+
+  // 2. load nicht-existierend → null
+  await smTest('load() nicht-existierender Save → null', async () => {
+    const sm = new SaveManager('test_nonexist_' + Date.now());
+    const loaded = await sm.load('ghost');
+    assert.strictEqual(loaded, null);
+  });
+
+  // 3. listSaves Sortierung (neueste zuerst) + korrekte Felder
+  await smTest('listSaves() Sortierung absteigend nach date + Inhalt', async () => {
+    const sm = new SaveManager('test_listsort_' + Date.now());
+    await sm.save('older', { round: 1 });
+    await new Promise(r => setTimeout(r, 5)); // sicherstellen, dass date unterschiedlich
+    await sm.save('newer', { round: 5 });
+    const list = await sm.listSaves();
+    assert.strictEqual(list.length, 2);
+    assert.strictEqual(list[0].name, 'newer');
+    assert.strictEqual(list[1].name, 'older');
+    assert.strictEqual(list[0].round, 5);
+    assert.ok(typeof list[0].date === 'string');
+  });
+
+  // 4. deleteSave + anschließend nicht mehr vorhanden
+  await smTest('deleteSave() entfernt Save korrekt', async () => {
+    const sm = new SaveManager('test_delete_' + Date.now());
+    await sm.save('toDelete', { round: 10 });
+    await sm.deleteSave('toDelete');
+    const loaded = await sm.load('toDelete');
+    assert.strictEqual(loaded, null);
+    const list = await sm.listSaves();
+    assert.strictEqual(list.length, 0);
+  });
+
+  // 5. Mehrfacher init() + lazy init
+  await smTest('init() mehrfach + lazy init in save/load', async () => {
+    const sm = new SaveManager('test_init_' + Date.now());
+    await sm.init();
+    await sm.init();
+    await sm.save('lazy', { round: 99 });
+    const loaded = await sm.load('lazy');
+    assert.strictEqual(loaded.round, 99);
+  });
+
+  // 6. listSaves auf leerer DB
+  await smTest('listSaves() auf leerer Datenbank → []', async () => {
+    const sm = new SaveManager('test_empty_' + Date.now());
+    const list = await sm.listSaves();
+    assert.ok(Array.isArray(list));
+    assert.strictEqual(list.length, 0);
+  });
+
+  console.log(`\nSaveManager Tests abgeschlossen: ${smPassed} passed, ${smFailed} failed`);
+  if (smFailed > 0) {
+    console.error('Unit tests for SaveManager FAILED');
+    process.exit(1);
+  }
+})();
+
+// Kurze Verzögerung, damit async SaveManager-Tests (Issue #38) zuverlässig abschließen können
+setTimeout(() => process.exit(0), 150);
