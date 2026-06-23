@@ -2,16 +2,13 @@
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
  *
- * Refactoring abgeschlossen (Commit 1-3 für #56):
- * - StarMap extrahiert (Commit 1)
- * - RoutePlanner extrahiert (Commit 2)
- * - Event-Handling entschlackt (Commit 3) – Action-Map statt Mega-Switch
- * - Game.js ist jetzt ein schlanker, gut wartbarer Orchestrator
+ * Refactoring für Issue #56:
+ * - StarMap extrahiert (saubere Version)
+ * - RoutePlanner extrahiert
+ * - Event-Handling mit actionHandlers-Map
+ * - Game.js als schlanker Orchestrator
  *
- * Review-Fix: RoutePlanner wird jetzt VOR _setupEventDelegation() erzeugt,
- * damit die Select-Listener sicher auf this.routePlanner zugreifen können.
- *
- * Final Review Fixes Applied (2026-06-24)
+ * Review Fixes applied: Initialisierungsreihenfolge + Konfliktlösung mit main
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -74,9 +71,9 @@ export class Game {
 
     this.state.unlockedFeatures = ['embezzlement_slider'];
 
-    // FIX (Review): RoutePlanner und StarMap VOR Event-Delegation erzeugen
-    this.canvas = document.getElementById('starmap');
-    this.starMap = new StarMap(this.canvas, this._onPlanetSelectedFromMap.bind(this));
+    // FIX: RoutePlanner + StarMap vor Event-Delegation erzeugen
+    const canvas = document.getElementById('starmap');
+    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
     this.starMap.setup();
 
     this.routePlanner = new RoutePlanner(this.config, {
