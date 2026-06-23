@@ -6,8 +6,9 @@
  * Fix: Hardcoded ship selection vollständig entfernt
  * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt (Blocker "nested interactive" behoben)
  *
- * Refactoring (Issue #56): StarMap-Logik in eigenes Modul src/ui/StarMap.js ausgelagert.
+ * Refactoring (Issue #56, Step 1): StarMap-Logik in eigenes Modul src/ui/StarMap.js ausgelagert.
  * Game.js delegiert nur noch – bessere Wartbarkeit & kleinere Datei.
+ * Dies ist ein fokussierter erster Schritt (nicht die vollständige Lösung von #56).
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -178,15 +179,15 @@ export class Game {
   }
 
   // ============================================================
-  // StarMap-Delegation (Issue #56)
+  // StarMap-Delegation (Issue #56, Step 1)
   // Die eigentliche Canvas-Logik lebt jetzt in src/ui/StarMap.js
   // Game.js bleibt schlank und orchestriert nur noch.
   // ============================================================
   _setupStarMap() {
-    this.canvas = document.getElementById('starmap');
-    if (!this.canvas) return;
+    const canvas = document.getElementById('starmap');
+    if (!canvas) return;
 
-    this.starMap = new StarMap(this.canvas, this._onPlanetSelectedFromMap.bind(this));
+    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
     this.starMap.setup();
   }
 
