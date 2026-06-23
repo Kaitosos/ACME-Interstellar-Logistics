@@ -1,23 +1,23 @@
 /*
- * StarMap – Dedicated UI component for the interactive star map canvas.
+ * StarMap – Kapselt die komplette Canvas-basierte Sternenkarte (UI-Komponente).
  * 
- * Responsibilities:
- * - Canvas setup & ResizeObserver handling
- * - Rendering of planets (color-coded by government) + trade routes
- * - Hit detection on planet clicks
- * - Highlighting of selected planet
+ * Verantwortlichkeiten:
+ * - Canvas-Setup & ResizeObserver
+ * - Rendering von Planeten + aktiven Handelsrouten + Highlighting
+ * - Hit-Detection bei Klick
  *
- * Design decisions:
- * - Uses callback (onPlanetSelected) instead of direct DOM manipulation or tight coupling to Game
- *   → keeps the component purely visual/interactive and makes it reusable/testable
- * - All existing visual behavior, colors, sizing and route lines are preserved exactly
- * - Accessibility note: Canvas itself has aria-label in index.html; interactions are announced via Game toasts
+ * Design-Entscheidung: Callback statt direkter DOM-Manipulation,
+ * damit die Komponente rein visuell/interaktiv bleibt und Game.js die Business-Logik
+ * (Select-Updates, Preview, Toast) behält. Das wahrt Separation of Concerns.
+ *
+ * Accessibility: Der Canvas selbst hat bereits aria-label im HTML.
+ * Zukünftige Erweiterungen (Zoom, Keyboard-Navigation für Karte) können hier isoliert erfolgen.
  */
 export class StarMap {
   constructor(canvasElement, onPlanetSelected) {
     this.canvas = canvasElement;
     this.ctx = canvasElement.getContext('2d', { alpha: true });
-    this.onPlanetSelected = onPlanetSelected; // callback(planetObject)
+    this.onPlanetSelected = onPlanetSelected; // Callback: (planet) => void
     this.planetsOnMap = [];
     this._resizeObserver = null;
 
@@ -25,7 +25,6 @@ export class StarMap {
   }
 
   _setupListeners() {
-    // Click handling with proper coordinate scaling for responsive canvas
     this.canvas.addEventListener('click', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       const scaleX = this.canvas.width / rect.width;
@@ -36,21 +35,15 @@ export class StarMap {
     });
 
     this._resizeObserver = new ResizeObserver(() => {
-      this._resizeCanvas();
+      this._resize();
     });
     this._resizeObserver.observe(this.canvas.parentElement);
   }
 
-  /**
-   * Initial setup – should be called after construction
-   */
   setup() {
-    this._resizeCanvas();
+    this._resize();
   }
 
-  /**
-   * Cleanup – disconnects ResizeObserver (good practice for long-lived apps)
-   */
   destroy() {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
@@ -58,24 +51,16 @@ export class StarMap {
     }
   }
 
-  /**
-   * Main render method. Called whenever the map needs to be redrawn.
-   * @param {Array} planets - universe.planets
-   * @param {Array} tradeRoutes - active trade routes
-   * @param {string|null} highlightPlanetId
-   */
   render(planets, tradeRoutes = [], highlightPlanetId = null) {
-    if (!this.ctx || !planets?.length) return;
+    if (!this.ctx || !planets || planets.length === 0) return;
 
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // Background
     ctx.fillStyle = '#0a0c12';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle starfield
     ctx.fillStyle = '#334455';
     for (let i = 0; i < 80; i++) {
       ctx.fillRect((i * 37) % w, (i * 61) % h, 1, 1);
@@ -90,13 +75,11 @@ export class StarMap {
 
       ctx.beginPath();
       ctx.arc(x, y, size, 0, Math.PI * 2);
-
       const gov = planet.governmentType;
-      ctx.fillStyle =
-        gov === 'corporatocracy' ? '#4a9eff' :
-        gov === 'anarchy' ? '#ff6b4a' :
-        gov === 'democracy' ? '#4ade80' :
-        '#c084fc';
+      ctx.fillStyle = gov === 'corporatocracy' ? '#4a9eff'
+                    : gov === 'anarchy' ? '#ff6b4a'
+                    : gov === 'democracy' ? '#4ade80'
+                    : '#c084fc';
       ctx.fill();
 
       if (highlightPlanetId === planet.id) {
@@ -112,7 +95,6 @@ export class StarMap {
       this.planetsOnMap.push({ planet, x, y, size });
     });
 
-    // Draw active trade routes
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 1.5;
     tradeRoutes.forEach((route) => {
@@ -132,15 +114,13 @@ export class StarMap {
     });
   }
 
-  _resizeCanvas() {
+  _resize() {
     const container = this.canvas.parentElement;
     const w = container.clientWidth;
     const h = container.clientHeight;
-
     if (w > 0 && h > 0 && (this.canvas.width !== w || this.canvas.height !== h)) {
       this.canvas.width = w;
       this.canvas.height = h;
-      // Note: Re-render is triggered by Game.js after resize
     }
   }
 
