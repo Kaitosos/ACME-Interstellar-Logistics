@@ -793,10 +793,15 @@ export class Game {
   // Issue #33: Zentrale Übersicht aktiver Handelsrouten
   // Kompakte, sofort verständliche Liste mit relevanten Infos
   // Wiederverwendet bestehende Klassen & Event-Delegation
+  // + Accessibility-Verbesserung (role + aria-label) analog zu Issue #43
   // ============================================================
   _renderActiveRoutes() {
     const container = document.getElementById('active-routes-list');
     if (!container) return;
+
+    // Accessibility: aria-live für dynamische Updates von activeRounds / lastProfit
+    container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'true');
     container.innerHTML = '';
 
     const routes = (this.state.tradeRoutes || []).filter(r => r.status === 'active');
@@ -836,10 +841,15 @@ export class Game {
       el.className = 'ship-card';
       el.style.marginBottom = '8px';
 
+      // Accessibility (konsistent mit Issue #43 für Hangar/NPC-Cards)
+      el.setAttribute('role', 'group');
+      const fromName = fromPlanet?.name || route.from;
+      el.setAttribute('aria-label', `Aktive Route von ${fromName} nach ${targetName}. ${ships.length} Schiffe. Aktive Runden: ${route.activeRounds || 0}. Letzter Profit: ${(route.lastProfit || 0).toLocaleString()} Cr.`);
+
       el.innerHTML = `
         <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
           <div style="flex:1; min-width:0; font-size:13px;">
-            <strong>${fromPlanet?.name || route.from} ${targetIcon} ${targetName}</strong><br>
+            <strong>${fromName} ${targetIcon} ${targetName}</strong><br>
             <span style="color:#a8b0c0; font-size:12px;">
               ${ships.length} Schiff(e): ${ships.slice(0, 2).join(', ')}${ships.length > 2 ? ' …' : ''}
             </span><br>
@@ -854,6 +864,12 @@ export class Game {
           </button>
         </div>
       `;
+
+      // Accessibility für den Cancel-Button
+      const cancelBtn = el.querySelector('button[data-action="cancel-route"]');
+      if (cancelBtn) {
+        cancelBtn.setAttribute('aria-label', `Route ${route.id} abbrechen`);
+      }
 
       container.appendChild(el);
     });
