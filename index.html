@@ -404,6 +404,14 @@
             <div id="hangar-list"></div>
             <button data-action="sell-selected-ship" class="secondary" style="margin-top:8px;">Ausgewähltes Schiff verkaufen</button>
           </div>
+
+          <!-- NEW: Aktive Routen Übersicht (Issue #33) - klare, dauerhafte Übersicht aller laufenden Handelsrouten -->
+          <div class="card" style="margin-top:16px;">
+            <h3>📍 Aktive Handelsrouten</h3>
+            <div id="active-routes-list">
+              <!-- Wird dynamisch via _renderActiveRoutes() in Game.js befüllt -->
+            </div>
+          </div>
         </div>
         <div>
           <div class="card">
