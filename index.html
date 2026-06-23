@@ -318,6 +318,48 @@
       border: 1px solid #ff3b5c;
       border-radius: 8px;
     }
+
+    /* ============================================================
+       Responsive Improvements – Issue #44
+       Nur für schmale Viewports (≤768px). Desktop-Verhalten bleibt 1:1 erhalten.
+       - Panels stacken vertikal
+       - Ship-Select-Liste wird kompakter + besser bedienbar
+       - Route-Planer bleibt durch flex-wrap gut lesbar
+       ============================================================ */
+    @media (max-width: 768px) {
+      .panels {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .ship-select-list {
+        max-height: 160px;
+        padding: 6px;
+        font-size: 13px;
+      }
+
+      .ship-select-item {
+        padding: 5px 6px;
+        gap: 8px;
+      }
+
+      .ship-select-item .ship-stats {
+        font-size: 11px;
+      }
+
+      /* Deutlicher Scrollbar im Neon-Stil (bessere visuelle Rückmeldung) */
+      .ship-select-list {
+        scrollbar-width: thin;
+        scrollbar-color: var(--accent-neon) #252a35;
+      }
+      .ship-select-list::-webkit-scrollbar {
+        width: 5px;
+      }
+      .ship-select-list::-webkit-scrollbar-thumb {
+        background: var(--accent-neon);
+        border-radius: 3px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -442,7 +484,6 @@
       <div id="event-options"></div>
       <button class="secondary" onclick="document.getElementById('event-modal').classList.remove('active')">Abbrechen</button>
     </div>
-  </div>
 
   <div id="training-modal" class="modal">
     <div class="modal-content">
@@ -453,7 +494,6 @@
         <button class="secondary" onclick="document.getElementById('training-modal').classList.remove('active')">Später lesen</button>
       </div>
     </div>
-  </div>
 
   <!-- Load Modal -->
   <div id="load-modal" class="modal">
@@ -464,7 +504,6 @@
         <button class="secondary" onclick="document.getElementById('load-modal').classList.remove('active')">Abbrechen</button>
       </div>
     </div>
-  </div>
 
   <div id="toast-container"></div>
 
