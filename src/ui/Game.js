@@ -5,6 +5,10 @@
  * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
  * Fix: Hardcoded ship selection vollständig entfernt
  * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt (Blocker "nested interactive" behoben)
+ *
+ * Refactoring (Issue #56, Step 1): StarMap-Logik in eigenes Modul src/ui/StarMap.js ausgelagert.
+ * Game.js delegiert nur noch – bessere Wartbarkeit & kleinere Datei.
+ * Dies ist ein fokussierter erster Schritt (nicht die vollständige Lösung von #56).
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -13,6 +17,7 @@ import { GameLoop } from '../game/GameLoop.js';
 import { SaveManager } from '../storage/SaveManager.js';
 import { UniverseGenerator } from '../universe/UniverseGenerator.js';
 import { SeededRNG } from '../core/SeededRNG.js';
+import { StarMap } from './StarMap.js';
 
 export class Game {
   constructor() {
@@ -24,10 +29,7 @@ export class Game {
     this.currentPhase = 1;
     this.selectedShipForSell = null;
     this.selectedPlanetForRoute = null;
-    this.canvas = null;
-    this.ctx = null;
-    this.planetsOnMap = [];
-    this._resizeObserver = null;
+    this.starMap = null;
   }
 
   async init() {
@@ -176,118 +178,38 @@ export class Game {
     return false;
   }
 
+  // ============================================================
+  // StarMap-Delegation (Issue #56, Step 1)
+  // Die eigentliche Canvas-Logik lebt jetzt in src/ui/StarMap.js
+  // Game.js bleibt schlank und orchestriert nur noch.
+  // ============================================================
   _setupStarMap() {
-    this.canvas = document.getElementById('starmap');
-    this.ctx = this.canvas.getContext('2d', { alpha: true });
+    const canvas = document.getElementById('starmap');
+    if (!canvas) return;
 
-    this.canvas.addEventListener('click', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const scaleX = this.canvas.width / rect.width;
-      const scaleY = this.canvas.height / rect.height;
-      const x = (e.clientX - rect.left) * scaleX;
-      const y = (e.clientY - rect.top) * scaleY;
-      this._handleStarMapClick(x, y);
-    });
-
-    this._resizeCanvas();
-
-    this._resizeObserver = new ResizeObserver(() => {
-      this._resizeCanvas();
-    });
-    this._resizeObserver.observe(this.canvas.parentElement);
+    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
+    this.starMap.setup();
   }
 
-  _resizeCanvas() {
-    const container = this.canvas.parentElement;
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (w > 0 && h > 0 && (this.canvas.width !== w || this.canvas.height !== h)) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-      this._drawStarMap();
-    }
+  _onPlanetSelectedFromMap(planet) {
+    this.selectedPlanetForRoute = planet.id;
+    const fromSel = document.getElementById('route-from');
+    if (fromSel) fromSel.value = planet.id;
+
+    this._populateRouteTargetSelect(planet);
+    this._updateRoutePreview();
+    this._renderStarMap(planet.id);
+
+    this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
   }
 
-  _drawStarMap(highlightPlanetId = null) {
-    if (!this.ctx || !this.state?.universe?.planets) return;
-    const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-
-    ctx.fillStyle = '#0a0c12';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#334455';
-    for (let i = 0; i < 80; i++) {
-      ctx.fillRect((i * 37) % w, (i * 61) % h, 1, 1);
-    }
-
-    this.planetsOnMap = [];
-    const planets = this.state.universe.planets;
-
-    planets.forEach((planet, idx) => {
-      const x = planet.location.x * (w / 1100);
-      const y = planet.location.y * (h / 520);
-      const size = Math.max(6, Math.min(18, (planet.attributes.marketSize || 60) / 7));
-
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, Math.PI * 2);
-      const gov = planet.governmentType;
-      ctx.fillStyle = gov === 'corporatocracy' ? '#4a9eff' : gov === 'anarchy' ? '#ff6b4a' : gov === 'democracy' ? '#4ade80' : '#c084fc';
-      ctx.fill();
-
-      if (highlightPlanetId === planet.id) {
-        ctx.strokeStyle = '#00f0ff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = '#e6e8ed';
-      ctx.font = '11px system-ui';
-      ctx.fillText(planet.name, x + size + 4, y + 4);
-
-      this.planetsOnMap.push({ planet, x, y, size });
-    });
-
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 1.5;
-    this.state.tradeRoutes.forEach(route => {
-      const fromP = this.planetsOnMap.find(p => p.planet.id === route.from);
-      const toP = this.planetsOnMap.find(p => p.planet.id === route.targetId);
-      if (fromP && toP) {
-        ctx.beginPath();
-        ctx.moveTo(fromP.x, fromP.y);
-        ctx.lineTo(toP.x, toP.y);
-        ctx.stroke();
-        const midX = (fromP.x + toP.x) / 2;
-        const midY = (fromP.y + toP.y) / 2;
-        ctx.fillStyle = '#00f0ff';
-        ctx.fillRect(midX - 2, midY - 2, 4, 4);
-      }
-    });
-  }
-
-  _handleStarMapClick(x, y) {
-    let closest = null;
-    let minDist = Infinity;
-    this.planetsOnMap.forEach(p => {
-      const d = Math.hypot(p.x - x, p.y - y);
-      if (d < p.size + 12 && d < minDist) {
-        minDist = d;
-        closest = p.planet;
-      }
-    });
-    if (closest) {
-      this.selectedPlanetForRoute = closest.id;
-      const fromSel = document.getElementById('route-from');
-      if (fromSel) fromSel.value = closest.id;
-
-      this._populateRouteTargetSelect(closest);
-      this._updateRoutePreview();
-      this._drawStarMap(closest.id);
-
-      this._showToast(`Planet ${closest.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
-    }
+  _renderStarMap(highlightPlanetId = null) {
+    if (!this.starMap || !this.state?.universe?.planets) return;
+    this.starMap.render(
+      this.state.universe.planets,
+      this.state.tradeRoutes || [],
+      highlightPlanetId
+    );
   }
 
   _populateRouteTargetSelect(planet) {
@@ -502,7 +424,7 @@ export class Game {
     this._populatePlanetSelects();
     this._renderActiveRoutes();           // Issue #33 - Aktive Routen Übersicht
     this._renderRouteShipSelection();
-    this._drawStarMap();
+    this._renderStarMap();
     this._updateHUD();
     if (this.currentPhase === 2) this._renderPhase2();
     if (this.currentPhase === 3) this._renderPhase3();
