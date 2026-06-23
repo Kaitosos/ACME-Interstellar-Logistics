@@ -1,14 +1,14 @@
 /*
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
+ * 
+ * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
+ * Fix: Hardcoded ship selection vollständig entfernt
+ * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt (Blocker "nested interactive" behoben)
  *
- * Refactoring für Issue #56:
- * - StarMap extrahiert (saubere Version)
- * - RoutePlanner extrahiert
- * - Event-Handling mit actionHandlers-Map
- * - Game.js als schlanker Orchestrator
- *
- * Review Fixes applied: Initialisierungsreihenfolge + Konfliktlösung mit main
+ * Refactoring (Issue #56, Step 1): StarMap-Logik in eigenes Modul src/ui/StarMap.js ausgelagert.
+ * Game.js delegiert nur noch – bessere Wartbarkeit & kleinere Datei.
+ * Dies ist ein fokussierter erster Schritt (nicht die vollständige Lösung von #56).
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -219,6 +219,38 @@ export class Game {
     }
 
     this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
+  // ============================================================
+  // StarMap-Delegation (Issue #56, Step 1)
+  // Die eigentliche Canvas-Logik lebt jetzt in src/ui/StarMap.js
+  // Game.js bleibt schlank und orchestriert nur noch.
+  // ============================================================
+  _setupStarMap() {
+    const canvas = document.getElementById('starmap');
+    if (!canvas) return;
+
+    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
+    this.starMap.setup();
+  }
+
+  _onPlanetSelectedFromMap(planet) {
+    this.selectedPlanetForRoute = planet.id;
+    const fromSel = document.getElementById('route-from');
+    if (fromSel) fromSel.value = planet.id;
+
+    this._populateRouteTargetSelect(planet);
+    this._updateRoutePreview();
+    this._renderStarMap(planet.id);
+
+    this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
+  }
+
+  _renderStarMap(highlightPlanetId = null) {
+    if (!this.starMap || !this.state?.universe?.planets) return;
+    this.starMap.render(
+      this.state.universe.planets,
+      this.state.tradeRoutes || [],
+      highlightPlanetId
+    );
   }
 
   _populateRouteTargetSelect(planet) {

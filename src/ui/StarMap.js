@@ -51,6 +51,12 @@ export class StarMap {
     }
   }
 
+  /**
+   * Rendert die Sternenkarte komplett neu.
+   * @param {Array} planets - Array der Planeten aus dem Universe
+   * @param {Array} tradeRoutes - Aktive Handelsrouten (für Linien)
+   * @param {string|null} highlightPlanetId - Optional: ID des zu highlightenden Planeten
+   */
   render(planets, tradeRoutes = [], highlightPlanetId = null) {
     if (!this.ctx || !planets || planets.length === 0) return;
 
@@ -58,9 +64,11 @@ export class StarMap {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
+    // Hintergrund
     ctx.fillStyle = '#0a0c12';
     ctx.fillRect(0, 0, w, h);
 
+    // Sterne-Hintergrund (statisch, performant)
     ctx.fillStyle = '#334455';
     for (let i = 0; i < 80; i++) {
       ctx.fillRect((i * 37) % w, (i * 61) % h, 1, 1);
@@ -75,6 +83,7 @@ export class StarMap {
 
       ctx.beginPath();
       ctx.arc(x, y, size, 0, Math.PI * 2);
+
       const gov = planet.governmentType;
       ctx.fillStyle = gov === 'corporatocracy' ? '#4a9eff'
                     : gov === 'anarchy' ? '#ff6b4a'
@@ -95,6 +104,7 @@ export class StarMap {
       this.planetsOnMap.push({ planet, x, y, size });
     });
 
+    // Aktive Handelsrouten als Linien zeichnen
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 1.5;
     tradeRoutes.forEach((route) => {
@@ -121,6 +131,7 @@ export class StarMap {
     if (w > 0 && h > 0 && (this.canvas.width !== w || this.canvas.height !== h)) {
       this.canvas.width = w;
       this.canvas.height = h;
+      // Re-render wird bewusst von Game.js getriggert (renderAll / nach State-Änderungen)
     }
   }
 
