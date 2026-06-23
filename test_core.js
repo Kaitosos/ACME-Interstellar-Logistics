@@ -282,7 +282,22 @@ function createMockRouteManager() {
     factionRelations: { 'f1': 45 },
     blackmarketMetrics: { dealsTotal: 0, consecutiveDeals: 0, lastDealRound: 0, dealsPerFaction: {} },
     round: 5,
-    rng: { next: () => 0.7 } // deterministisch für Tests
+    rng: { next: () => 0.7 },
+    // Vollständiger balance für calculateProfit + executeAllRoutes (Blocker-Fix)
+    balance: {
+      profit: {
+        base_profit_per_segment: 950,
+        use_custom_formula: false,
+        route_maturity_bonus: { max_bonus: 0.18, rounds_active_for_level: 3, bonus_per_level: 0.035 },
+        embezzlement: {
+          personal_wealth_gain_per_percent: 0.026,
+          company_profit_reduction_per_percent: 0.012,
+          audit_risk_increase_per_percent: 0.85
+        }
+      },
+      blackmarket: { audit_risk_increase_per_deal: 4.5 },
+      board_confidence: { gain_per_profitable_route: 2 }
+    }
   };
 
   const mockConfig = {
@@ -311,6 +326,13 @@ rmTest('planRoute – ungültige Parameter wirft Error', () => {
   let threw = false;
   try { rm.planRoute(null, 'p2', 'planet', ['s1']); } catch (e) { threw = true; }
   console.assert(threw, 'sollte Error werfen');
+});
+
+rmTest('planRoute – ungültiges embezzlementPercent (15) wirft Error', () => {
+  const { rm } = createMockRouteManager();
+  let threw = false;
+  try { rm.planRoute('p1', 'p2', 'planet', ['s1'], 15); } catch (e) { threw = true; }
+  console.assert(threw, 'sollte Error bei ungültigem embezzlementPercent werfen');
 });
 
 rmTest('calculateProfit – Basis + Embezzlement + Blackmarket', () => {
@@ -349,6 +371,12 @@ rmTest('cancelRoute – entfernt Route und gibt Schiffe frei', () => {
   console.assert(ok === true, 'cancel returned true');
   console.assert(state.tradeRoutes.length === 0, 'route removed');
   console.assert(state.ownedShips[0].currentRouteId === null, 'ship freed');
+});
+
+rmTest('cancelRoute – nicht-existierende routeId gibt false zurück', () => {
+  const { rm } = createMockRouteManager();
+  const ok = rm.cancelRoute('route_does_not_exist');
+  console.assert(ok === false, 'cancel non-existing should return false');
 });
 
 console.log(`\nRouteManager Tests abgeschlossen: ${rmPassed} passed, ${rmFailed} failed`);
