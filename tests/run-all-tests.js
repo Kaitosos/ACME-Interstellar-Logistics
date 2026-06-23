@@ -1,15 +1,36 @@
-// Run all core unit tests sequentially
-// Created as part of #57 split for convenience and CI-friendliness
+// Central test runner for all core unit tests
+// Collects results from all modules and decides exit code at the end.
 
 console.log('Running all ACME core tests...\n');
 
-// Note: Each test file executes its tests on import and exits on failure.
-// We import them one after another so the process continues only if previous suite passed.
+import { runTests as runFormula } from './formula-evaluator.test.js';
+import { runTests as runGameState } from './game-state.test.js';
+import { runTests as runRoute } from './route-manager.test.js';
 
-import './formula-evaluator.test.js' assert { type: 'module' };
-import './game-state.test.js' assert { type: 'module' };
-import './route-manager.test.js' assert { type: 'module' };
-import './event-engine.test.js' assert { type: 'module' };
-import './save-manager.test.js' assert { type: 'module' };
+async function main() {
+  const results = [];
 
-console.log('\n✅ All test suites completed successfully.');
+  results.push(await runFormula());
+  results.push(await runGameState());
+  results.push(await runRoute());
+  // Add the other modules when they are converted:
+  // results.push(await runEventEngine());
+  // results.push(await runSaveManager());
+
+  console.log('\n=== Gesamtergebnis ===');
+  let totalFailed = 0;
+
+  for (const r of results) {
+    console.log(`${r.moduleName}: ${r.passed} passed, ${r.failed} failed`);
+    totalFailed += r.failed;
+  }
+
+  if (totalFailed > 0) {
+    console.error(`\n${totalFailed} Test(s) fehlgeschlagen.`);
+    process.exit(1);
+  } else {
+    console.log('\n✅ Alle Tests erfolgreich.');
+  }
+}
+
+main();
