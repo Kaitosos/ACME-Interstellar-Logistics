@@ -3,6 +3,7 @@ import { SeededRNG } from './src/core/SeededRNG.js';
 import { FormulaEvaluator } from './src/core/FormulaEvaluator.js';
 import { GameState } from './src/core/GameState.js';
 import { RouteManager } from './src/trade/RouteManager.js';
+import { EventEngine } from './src/events/EventEngine.js';
 
 console.log('=== ACME Core Test ===');
 
@@ -382,6 +383,149 @@ rmTest('cancelRoute – nicht-existierende routeId gibt false zurück', () => {
 console.log(`\nRouteManager Tests abgeschlossen: ${rmPassed} passed, ${rmFailed} failed`);
 if (rmFailed > 0) {
   console.error('Unit tests for RouteManager FAILED');
+  process.exit(1);
+}
+
+// ============================================================
+// EventEngine – Unit Tests (Issue #37)
+// Ziel: checkTriggers() mit Conditions + executeEvent() mit Effects, Risk-Roll, GameOver + Invalid-IDs
+// Keine Produktionsänderung. Nur Tests im exakt bestehenden Stil.
+// ============================================================
+console.log('\n=== EventEngine Unit Tests ===');
+
+let eePassed = 0;
+let eeFailed = 0;
+
+function eeTest(name, fn) {
+  try {
+    fn();
+    console.log(`✅ ${name}`);
+    eePassed++;
+  } catch (e) {
+    console.error(`❌ ${name}\n   ${e.message}`);
+    eeFailed++;
+  }
+}
+
+// Minimaler, aber realistischer Mock-Factory (analog zu RouteManager-Tests)
+function createMockEventEngine(overrides = {}) {
+  const mockState = {
+    tradeRoutes: [],
+    blackmarketMetrics: { dealsPerFaction: {}, consecutiveDeals: 0, riskLevel: 0 },
+    company: { capital: 1000000, reputation: 50, military: 20, boardConfidence: 60, auditRisk: 10 },
+    player: { wealth: 50000, corruptionScore: 0 },
+    npcs: [],
+    activeEvents: [],
+    storyTags: new Set(),
+    hasStoryTag: (tag) => mockState.storyTags.has(tag),
+    addStoryTag: (tag) => mockState.storyTags.add(tag),
+    getActiveAffairsCount: () => 0,
+    ...overrides.state
+  };
+
+  const mockConfig = {
+    get: (key) => {
+      if (key === 'events') {
+        return {
+          entries: [
+            {
+              id: 'ev_trade_opportunity',
+              title: 'Handelschance',
+              trigger_conditions: { planet_id: 'p1' },
+              options: [
+                { id: 'opt_accept', costs: { company_capital: 5000 }, effects: { company_reputation: 5 } },
+                { id: 'opt_decline', effects: {} }
+              ]
+            },
+            {
+              id: 'ev_risk_deal',
+              title: 'Riskantes Geschäft',
+              trigger_conditions: { corruption_score_min: 20 },
+              options: [
+                {
+                  id: 'opt_risk',
+                  risk_roll: {
+                    success_chance: 0.6,
+                    success_effects: { company_reputation: 10 },
+                    failure_effects: { flavor: 'Fehlschlag', game_over_chance: 0.3, game_over_type: 'prison' }
+                  }
+                }
+              ]
+            }
+          ]
+        };
+      }
+      return null;
+    }
+  };
+
+  const mockRng = { next: () => 0.4 }; // steuerbar für Success/Failure
+  const mockEventBus = { emit: () => {} };
+
+  const engine = new EventEngine(mockState, mockConfig, mockRng, mockEventBus);
+  return { engine, state: mockState, rng: mockRng };
+}
+
+eeTest('checkTriggers – keine Conditions → Events werden erkannt (max 2)', () => {
+  const { engine, state } = createMockEventEngine({
+    state: { tradeRoutes: [{ from: 'p1', targetId: 'p2' }] }
+  });
+  const active = engine.checkTriggers();
+  console.assert(active.length === 1, 'nur das planet_id-Event sollte triggern');
+  console.assert(active[0].id === 'ev_trade_opportunity');
+});
+
+eeTest('checkTriggers – planet_id Condition nicht erfüllt → Event wird nicht aktiv', () => {
+  const { engine } = createMockEventEngine({ state: { tradeRoutes: [] } });
+  const active = engine.checkTriggers();
+  console.assert(active.length === 0);
+});
+
+eeTest('executeEvent – Costs + Effects werden korrekt angewendet', () => {
+  const { engine, state } = createMockEventEngine();
+  const result = engine.executeEvent('ev_trade_opportunity', 'opt_accept');
+  console.assert(state.company.capital === 995000, 'Capital abgezogen');
+  console.assert(state.company.reputation === 55, 'Reputation erhöht');
+  console.assert(result.description.includes('Entscheidung'));
+});
+
+eeTest('executeEvent – Risk-Roll Success-Pfad', () => {
+  const { engine, state, rng } = createMockEventEngine();
+  rng.next = () => 0.3; // < 0.6 → Success
+  state.player.corruptionScore = 25; // triggert das Risk-Event
+  engine.checkTriggers();
+  const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
+  console.assert(state.company.reputation === 60, 'Success-Effect angewendet');
+});
+
+eeTest('executeEvent – Risk-Roll Failure + GameOver', () => {
+  const { engine, state, rng } = createMockEventEngine();
+  let call = 0;
+  rng.next = () => { call++; return call === 1 ? 0.8 : 0.2; }; // Failure + game_over_chance
+  state.player.corruptionScore = 25;
+  engine.checkTriggers();
+  const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
+  console.assert(result.isGameOver === true);
+  console.assert(result.gameOverType === 'prison');
+});
+
+eeTest('executeEvent – ungültige Event-ID wirft Error', () => {
+  const { engine } = createMockEventEngine();
+  let threw = false;
+  try { engine.executeEvent('does_not_exist', 'x'); } catch (e) { threw = true; }
+  console.assert(threw, 'sollte Error werfen');
+});
+
+eeTest('executeEvent – ungültige Option-ID wirft Error', () => {
+  const { engine } = createMockEventEngine();
+  let threw = false;
+  try { engine.executeEvent('ev_trade_opportunity', 'wrong_opt'); } catch (e) { threw = true; }
+  console.assert(threw);
+});
+
+console.log(`\nEventEngine Tests abgeschlossen: ${eePassed} passed, ${eeFailed} failed`);
+if (eeFailed > 0) {
+  console.error('Unit tests for EventEngine FAILED');
   process.exit(1);
 }
 
