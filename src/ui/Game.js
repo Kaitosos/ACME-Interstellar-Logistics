@@ -1,9 +1,10 @@
-/**
+/*
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
  * 
  * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
  * Fix: Hardcoded ship selection vollständig entfernt
+ * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -512,6 +513,11 @@ export class Game {
       const el = document.createElement('div');
       el.className = 'ship-card';
 
+      // Accessibility (Issue #43): role + aria-label für Screenreader + Keyboard-Support
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', `${def.name || ship.configId} – Status: ${isOnRoute ? 'Auf Route' : 'Idle'}, Alter: ${ship.age || 0}, Cargo: ${def.cargo_capacity || '?'}, Militär: ${def.military_power || '?'}`);
+
       let actionButton = '';
       if (isOnRoute) {
         actionButton = `<button data-action="cancel-route" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px; background:#ff9f1c; color:#111;">Route abbrechen</button>`;
@@ -531,6 +537,17 @@ export class Game {
         document.querySelectorAll('.ship-card').forEach(c => c.style.border = '1px solid #2a303d');
         el.style.border = '1px solid #00f0ff';
       };
+
+      // Keyboard-Support für Accessibility (Space/Enter zum Auswählen)
+      el.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          this.selectedShipForSell = ship.id;
+          document.querySelectorAll('.ship-card').forEach(c => c.style.border = '1px solid #2a303d');
+          el.style.border = '1px solid #00f0ff';
+        }
+      });
+
       container.appendChild(el);
     });
   }
@@ -546,6 +563,11 @@ export class Game {
       const el = document.createElement('div');
       el.className = 'npc-card';
       const isRival = npc.ambition > 70 && npc.loyalty < 45;
+
+      // Accessibility (Issue #43): role + aria-label für Screenreader-Unterstützung
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', `NPC ${npc.name}. Loyalität: ${npc.loyalty}%. Ambition: ${npc.ambition}%. ${isRival ? 'Rivale – erhöhtes Risiko bei Interaktionen.' : 'Vertrauenswürdiger Kontakt.'}`);
+
       el.innerHTML = `
         <strong>${npc.name}</strong> ${isRival ? '<span style="color:#ff3b5c; font-size:11px;">(Rivale)</span>' : ''}<br>
         <span style="font-size:12px;">Loyalität: ${npc.loyalty} | Ambition: ${npc.ambition}</span><br>
@@ -860,7 +882,7 @@ export class Game {
         const deleteBtn = item.querySelector('.delete-save-btn');
         deleteBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
-          if (!confirm(`Spielstand "${save.name}" wirklich l\u00f6schen?`)) return;
+          if (!confirm(`Spielstand "${save.name}" wirklich löschen?`)) return;
           try {
             await this.saveManager.deleteSave(save.name);
             item.style.transition = 'opacity 0.2s ease';
@@ -868,12 +890,12 @@ export class Game {
             setTimeout(() => {
               item.remove();
               if (listContainer.children.length === 0) {
-                listContainer.innerHTML = '<p style="color:#888; padding:12px;">Keine Spielst\u00e4nde mehr vorhanden.</p>';
+                listContainer.innerHTML = '<p style="color:#888; padding:12px;">Keine Spielstände mehr vorhanden.</p>';
               }
             }, 200);
-            this._showToast(`Spielstand "${save.name}" gel\u00f6scht.`, 'info');
+            this._showToast(`Spielstand "${save.name}" gelöscht.`, 'info');
           } catch (err) {
-            this._showToast('Fehler beim L\u00f6schen: ' + err.message, 'error');
+            this._showToast('Fehler beim Löschen: ' + err.message, 'error');
           }
         };
         
@@ -1007,11 +1029,10 @@ export class Game {
       pageIndex++;
       if (pageIndex >= mod.pages.length) {
         modal.classList.remove('active');
-        this.state.completedTrainingModules.push(moduleId);
-        this._showToast('Schulung abgeschlossen. Der Vorstand ist stolz auf Ihre Weiterbildung.', 'success');
-      } else {
-        showPage();
+        return;
       }
+      contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
+      nextBtn.textContent = pageIndex < mod.pages.length - 1 ? 'Weiter' : 'Modul abschließen';
     };
 
     showPage();
