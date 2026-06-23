@@ -7,6 +7,9 @@
  * - RoutePlanner extrahiert (Commit 2)
  * - Event-Handling entschlackt (Commit 3) – Action-Map statt Mega-Switch
  * - Game.js ist jetzt ein schlanker, gut wartbarer Orchestrator
+ *
+ * Review-Fix: RoutePlanner wird jetzt VOR _setupEventDelegation() erzeugt,
+ * damit die Select-Listener sicher auf this.routePlanner zugreifen können.
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -31,7 +34,6 @@ export class Game {
     this.starMap = null;
     this.routePlanner = null;
 
-    // Commit 3: Saubere Action-Handler-Map statt monolithischem if-else
     this.actionHandlers = {
       'create-route': () => this._handleCreateRoute(),
       'end-round': () => this._advanceToNextPhaseOrEnd(),
@@ -70,14 +72,12 @@ export class Game {
 
     this.state.unlockedFeatures = ['embezzlement_slider'];
 
-    this._setupEventDelegation();
-
-    // StarMap extrahiert (Commit 1 für #56)
+    // FIX (Review): RoutePlanner und StarMap VOR Event-Delegation erzeugen,
+    // damit die Select-Listener sicher this.routePlanner?.updatePreview() aufrufen können.
     this.canvas = document.getElementById('starmap');
     this.starMap = new StarMap(this.canvas, this._onPlanetSelectedFromMap.bind(this));
     this.starMap.setup();
 
-    // RoutePlanner extrahiert (Commit 2 für #56)
     this.routePlanner = new RoutePlanner(this.config, {
       calculateProfit: (route) => this.gameLoop.routeManager.calculateProfit(route),
       planRoute: (from, targetId, targetType, shipIds, emb) => {
@@ -85,6 +85,8 @@ export class Game {
       },
       showToast: (msg, type) => this._showToast(msg, type)
     });
+
+    this._setupEventDelegation();
 
     await this._setupSaveLoad();
 
@@ -154,7 +156,6 @@ export class Game {
       }
     });
 
-    // Select-Listener für Route-Preview (bleiben bei RoutePlanner)
     const embSel = document.getElementById('embezzlement');
     if (embSel) embSel.addEventListener('change', () => this.routePlanner?.updatePreview());
 
@@ -170,8 +171,6 @@ export class Game {
     if (this.currentPhase === 3 && targetPhase === 1) return true;
     return false;
   }
-
-  // ==================== Kleine dedizierte Handler (Commit 3) ====================
 
   _handleGotoPhase(el) {
     const targetPhase = parseInt(el.dataset.phase);
@@ -209,7 +208,6 @@ export class Game {
     this._interactWithNPC(npcId, 'seduce');
   }
 
-  // Callback from StarMap (Commit 1)
   _onPlanetSelectedFromMap(planet) {
     this.selectedPlanetForRoute = planet.id;
     const fromSel = document.getElementById('route-from');
@@ -250,7 +248,6 @@ export class Game {
     }
   }
 
-  // Delegiert an extrahierte RoutePlanner-Komponente (Commit 2)
   _renderRouteShipSelection() {
     if (!this.routePlanner || !this.gameLoop?.routeManager) return;
     const availableShips = this.gameLoop.routeManager.getAvailableShipsForRoute();
