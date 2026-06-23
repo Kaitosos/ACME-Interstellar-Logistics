@@ -589,6 +589,7 @@ if (eeFailed > 0) {
 // ============================================================
 
 // --- Minimaler, robuster IndexedDB-Mock für SaveManager-Tests ---
+// Leicht generischer gehalten (weniger hart an {name, date, round, data} gekoppelt)
 function createMockIndexedDBForTests() {
   const dbs = new Map(); // dbName -> { stores: { [name]: Map }, objectStoreNames: Set }
 
@@ -634,8 +635,12 @@ function createMockIndexedDBForTests() {
               const storeMap = dbState.stores[storeName] || new Map();
               return {
                 put(value) {
-                  if (value && typeof value.name !== 'undefined') {
-                    storeMap.set(value.name, value);
+                  if (value) {
+                    // Leicht generischer Key-Extraktions-Ansatz (nicht nur hart auf .name)
+                    const key = value.name ?? 
+                                Object.keys(value).find(k => typeof value[k] === 'string' || typeof value[k] === 'number') ?? 
+                                'unknown_key';
+                    storeMap.set(key, value);
                   }
                   const putReq = { onsuccess: null, onerror: null };
                   queueMicrotask(() => {
@@ -730,18 +735,36 @@ globalThis.indexedDB = createMockIndexedDBForTests();
     assert.strictEqual(loaded, null);
   });
 
-  // 3. listSaves Sortierung (neueste zuerst) + korrekte Felder
+  // 3. listSaves Sortierung – deterministisch (kein brittle setTimeout mehr)
   await smTest('listSaves() Sortierung absteigend nach date + Inhalt', async () => {
-    const sm = new SaveManager('test_listsort_' + Date.now());
-    await sm.save('older', { round: 1 });
-    await new Promise(r => setTimeout(r, 5)); // sicherstellen, dass date unterschiedlich
-    await sm.save('newer', { round: 5 });
-    const list = await sm.listSaves();
-    assert.strictEqual(list.length, 2);
-    assert.strictEqual(list[0].name, 'newer');
-    assert.strictEqual(list[1].name, 'older');
-    assert.strictEqual(list[0].round, 5);
-    assert.ok(typeof list[0].date === 'string');
+    // Deterministischer Date-Mock nur für diesen Test (vermeidet Timing-Flakiness)
+    const OriginalDate = globalThis.Date;
+    let time = 1000000000000; // fester Start
+    globalThis.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          super(time++);
+        } else {
+          super(...args);
+        }
+      }
+      static now() { return time++; }
+    };
+
+    try {
+      const sm = new SaveManager('test_listsort_' + Date.now());
+      await sm.save('older', { round: 1 });
+      await sm.save('newer', { round: 5 });
+
+      const list = await sm.listSaves();
+      assert.strictEqual(list.length, 2);
+      assert.strictEqual(list[0].name, 'newer', 'neueste zuerst');
+      assert.strictEqual(list[1].name, 'older');
+      assert.strictEqual(list[0].round, 5);
+      assert.ok(typeof list[0].date === 'string');
+    } finally {
+      globalThis.Date = OriginalDate; // Restore
+    }
   });
 
   // 4. deleteSave + anschließend nicht mehr vorhanden
