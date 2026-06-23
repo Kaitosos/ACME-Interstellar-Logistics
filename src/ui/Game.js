@@ -10,6 +10,8 @@
  *
  * Review-Fix: RoutePlanner wird jetzt VOR _setupEventDelegation() erzeugt,
  * damit die Select-Listener sicher auf this.routePlanner zugreifen können.
+ *
+ * Final Review Fixes Applied (2026-06-24)
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -72,8 +74,7 @@ export class Game {
 
     this.state.unlockedFeatures = ['embezzlement_slider'];
 
-    // FIX (Review): RoutePlanner und StarMap VOR Event-Delegation erzeugen,
-    // damit die Select-Listener sicher this.routePlanner?.updatePreview() aufrufen können.
+    // FIX (Review): RoutePlanner und StarMap VOR Event-Delegation erzeugen
     this.canvas = document.getElementById('starmap');
     this.starMap = new StarMap(this.canvas, this._onPlanetSelectedFromMap.bind(this));
     this.starMap.setup();
