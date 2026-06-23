@@ -1,82 +1,65 @@
-// Quick Node test for core systems + FormulaEvaluator Unit Tests
-// Split from test_core.js during #57 cleanup
+// FormulaEvaluator tests (split from test_core.js)
+// Now exports runTests() for central execution control
 
 import { SeededRNG } from '../src/core/SeededRNG.js';
 import assert from 'node:assert/strict';
 import { FormulaEvaluator } from '../src/core/FormulaEvaluator.js';
 import { createTestRunner } from './test-helpers.js';
 
-const t = createTestRunner('FormulaEvaluator');
+export async function runTests() {
+  const t = createTestRunner('FormulaEvaluator');
 
-console.log('=== ACME Core Test ===');
+  console.log('\n=== FormulaEvaluator Unit Tests (Issue #34) ===');
 
-const rng = new SeededRNG('test-seed-42');
-console.log('RNG next():', rng.next().toFixed(4), rng.next().toFixed(4));
+  const evaluator = new FormulaEvaluator();
 
-const formula = new FormulaEvaluator();
-const profit = formula.evaluate('base_profit * max(0.4, 1 - distance * 0.06) * (1 + maturity_bonus)', {
-  base_profit: 950,
-  distance: 4,
-  maturity_bonus: 0.12
-});
-console.log('Formula profit sample:', Math.round(profit));
+  // 1. Grundlegende Arithmetik & Fallback bei ungültigen Eingaben
+  t.test('leere/ungültige Formel → 0 (Fallback)', () => {
+    assert.ok(evaluator.evaluate('', {}) === 0, 'empty string');
+    assert.ok(evaluator.evaluate(null, {}) === 0, 'null');
+    assert.ok(evaluator.evaluate(undefined, {}) === 0, 'undefined');
+    assert.ok(evaluator.evaluate('invalid syntax !!!', {}) === 0, 'bad syntax');
+  });
 
-console.log('All core modules load and basic ops work. ✅');
+  // 2. Basis-Arithmetik + Operatoren
+  t.test('einfache Arithmetik mit Variablen', () => {
+    assert.ok(evaluator.evaluate('base_profit * 1.5 + 200', { base_profit: 1000 }) === 1700);
+  });
 
-// ============================================================
-// FormulaEvaluator – Unit Tests (Issue #34)
-// Ziel: Systematische Abdeckung der Formel-Auswertung nach Preprocessing-Änderungen
-// ============================================================
-console.log('\n=== FormulaEvaluator Unit Tests ===');
+  // 3. Built-in Funktionen (min, max, clamp)
+  t.test('min / max / clamp Funktionen', () => {
+    assert.ok(evaluator.evaluate('max(10, min(50, clamp(value, 0, 100)))', { value: 75 }) === 50);
+    assert.ok(evaluator.evaluate('clamp(150, 0, 100)', {}) === 100);
+    assert.ok(evaluator.evaluate('min(5, 10, 3)', {}) === 3);
+  });
 
-const evaluator = new FormulaEvaluator();
+  // 4. Ternärer Operator (wichtig für bedingte Formeln)
+  t.test('ternärer Operator', () => {
+    const result = evaluator.evaluate('distance > 5 ? high_risk : low_risk', { distance: 7, high_risk: 0.8, low_risk: 0.2 });
+    assert.ok(result === 0.8);
+  });
 
-// 1. Grundlegende Arithmetik & Fallback bei ungültigen Eingaben
-t.test('leere/ungültige Formel → 0 (Fallback)', () => {
-  assert.ok(evaluator.evaluate('', {}) === 0, 'empty string');
-  assert.ok(evaluator.evaluate(null, {}) === 0, 'null');
-  assert.ok(evaluator.evaluate(undefined, {}) === 0, 'undefined');
-  assert.ok(evaluator.evaluate('invalid syntax !!!', {}) === 0, 'bad syntax');
-});
+  // 5. Prefixed Variablen (ship.* / planet.*)
+  t.test('prefixed Variablen (ship.* / planet.*)', () => {
+    const ctx = { ship: { cargo_capacity: 120, speed: 3 }, planet: { distance: 4 } };
+    assert.ok(evaluator.evaluate('ship.cargo_capacity * 2', ctx) === 240);
+    assert.ok(evaluator.evaluate('planet.distance + 1', ctx) === 5);
+  });
 
-// 2. Basis-Arithmetik + Operatoren
-t.test('einfache Arithmetik mit Variablen', () => {
-  assert.ok(evaluator.evaluate('base_profit * 1.5 + 200', { base_profit: 1000 }) === 1700);
-});
+  // 6. Bare Context-Keys (wie in balance.json Formeln verwendet)
+  t.test('bare Context-Keys + maturity_bonus (realistischer Fall)', () => {
+    const result = evaluator.evaluate(
+      'base_profit * max(0.4, 1 - distance * 0.06) * (1 + maturity_bonus)',
+      { base_profit: 950, distance: 4, maturity_bonus: 0.12 }
+    );
+    assert.ok(Math.round(result) === 1098);
+  });
 
-// 3. Built-in Funktionen (min, max, clamp)
-t.test('min / max / clamp Funktionen', () => {
-  assert.ok(evaluator.evaluate('max(10, min(50, clamp(value, 0, 100)))', { value: 75 }) === 50);
-  assert.ok(evaluator.evaluate('clamp(150, 0, 100)', {}) === 100);
-  assert.ok(evaluator.evaluate('min(5, 10, 3)', {}) === 3);
-});
+  // 7. Error-Handling: Kein Crash bei ungültiger Formel, immer Fallback 0
+  t.test('ungültige Formel gibt 0 zurück (kein Throw)', () => {
+    assert.ok(evaluator.evaluate('foo( / bar', { x: 1 }) === 0);
+    assert.ok(evaluator.evaluate('ctx.nonexistent + 1', {}) === 1);
+  });
 
-// 4. Ternärer Operator (wichtig für bedingte Formeln)
-t.test('ternärer Operator', () => {
-  const result = evaluator.evaluate('distance > 5 ? high_risk : low_risk', { distance: 7, high_risk: 0.8, low_risk: 0.2 });
-  assert.ok(result === 0.8);
-});
-
-// 5. Prefixed Variablen (ship.* / planet.*)
-t.test('prefixed Variablen (ship.* / planet.*)', () => {
-  const ctx = { ship: { cargo_capacity: 120, speed: 3 }, planet: { distance: 4 } };
-  assert.ok(evaluator.evaluate('ship.cargo_capacity * 2', ctx) === 240);
-  assert.ok(evaluator.evaluate('planet.distance + 1', ctx) === 5);
-});
-
-// 6. Bare Context-Keys (wie in balance.json Formeln verwendet)
-t.test('bare Context-Keys + maturity_bonus (realistischer Fall)', () => {
-  const result = evaluator.evaluate(
-    'base_profit * max(0.4, 1 - distance * 0.06) * (1 + maturity_bonus)',
-    { base_profit: 950, distance: 4, maturity_bonus: 0.12 }
-  );
-  assert.ok(Math.round(result) === 1098);
-});
-
-// 7. Error-Handling: Kein Crash bei ungültiger Formel, immer Fallback 0
-t.test('ungültige Formel gibt 0 zurück (kein Throw)', () => {
-  assert.ok(evaluator.evaluate('foo( / bar', { x: 1 }) === 0);
-  assert.ok(evaluator.evaluate('ctx.nonexistent + 1', {}) === 1); // nonexistent var → NaN → 0 durch isFinite
-});
-
-t.summary();
+  return t.summary();
+}
