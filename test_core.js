@@ -463,6 +463,12 @@ function createMockEventEngine(overrides = {}) {
               title: 'Blackmarket Deals',
               trigger_conditions: { blackmarket_deals_with_faction_min: { faction_id: 'f1', value: 2 } },
               options: [ { id: 'opt_ok', effects: {} } ]
+            },
+            {
+              id: 'ev_audit_risk',
+              title: 'Audit Risk Event',
+              trigger_conditions: { audit_risk_min: 25 },
+              options: [ { id: 'opt_ok', effects: {} } ]
             }
           ]
         };
@@ -485,6 +491,7 @@ eeTest('checkTriggers – planet_id Condition erfüllt → Event wird aktiv', ()
   const active = engine.checkTriggers();
   console.assert(active.length === 1, 'nur das planet_id-Event sollte triggern');
   console.assert(active[0].id === 'ev_trade_opportunity');
+  console.assert(state.activeEvents.length === 1, 'activeEvents wird korrekt befüllt');
 });
 
 eeTest('checkTriggers – planet_id Condition nicht erfüllt → Event wird nicht aktiv', () => {
@@ -505,6 +512,22 @@ eeTest('checkTriggers – blackmarket_deals_with_faction_min', () => {
   state.blackmarketMetrics.dealsPerFaction['f1'] = 3;
   const active = engine.checkTriggers();
   console.assert(active.some(e => e.id === 'ev_blackmarket_deals'), 'blackmarket_deals_with_faction_min sollte triggern');
+});
+
+eeTest('checkTriggers – audit_risk_min Condition', () => {
+  const { engine, state } = createMockEventEngine();
+  state.company.auditRisk = 30;
+  const active = engine.checkTriggers();
+  console.assert(active.some(e => e.id === 'ev_audit_risk'), 'audit_risk_min sollte triggern');
+});
+
+eeTest('checkTriggers – mehrere Events gleichzeitig (slice(0,2) Logik)', () => {
+  const { engine, state } = createMockEventEngine();
+  state.tradeRoutes = [{ from: 'p1', targetId: 'p2' }];
+  state.blackmarketMetrics.dealsPerFaction['f1'] = 3;
+  state.addStoryTag('first_deal');
+  const active = engine.checkTriggers();
+  console.assert(active.length <= 2, 'maximal 2 Events werden aktiviert');
 });
 
 eeTest('executeEvent – Costs + Effects werden korrekt angewendet', () => {
