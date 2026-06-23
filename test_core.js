@@ -389,7 +389,7 @@ if (rmFailed > 0) {
 // ============================================================
 // EventEngine – Unit Tests (Issue #37)
 // Ziel: checkTriggers() mit Conditions + executeEvent() mit Effects, Risk-Roll, GameOver + Invalid-IDs
-// Keine Produktionsänderung. Nur Tests im exakt bestehenden Stil.
+// Keine Produktionsänderung. Nur Tests im exakt bestehenden Stil. Verbessert nach Code-Review (PR #52)
 // ============================================================
 console.log('\n=== EventEngine Unit Tests ===');
 
@@ -451,6 +451,18 @@ function createMockEventEngine(overrides = {}) {
                   }
                 }
               ]
+            },
+            {
+              id: 'ev_story_tag',
+              title: 'Story-Tag Event',
+              trigger_conditions: { story_tag_exists: 'first_deal' },
+              options: [ { id: 'opt_ok', effects: {} } ]
+            },
+            {
+              id: 'ev_blackmarket_deals',
+              title: 'Blackmarket Deals',
+              trigger_conditions: { blackmarket_deals_with_faction_min: { faction_id: 'f1', value: 2 } },
+              options: [ { id: 'opt_ok', effects: {} } ]
             }
           ]
         };
@@ -459,14 +471,14 @@ function createMockEventEngine(overrides = {}) {
     }
   };
 
-  const mockRng = { next: () => 0.4 }; // steuerbar für Success/Failure
+  const mockRng = { next: () => 0.4 };
   const mockEventBus = { emit: () => {} };
 
   const engine = new EventEngine(mockState, mockConfig, mockRng, mockEventBus);
   return { engine, state: mockState, rng: mockRng };
 }
 
-eeTest('checkTriggers – keine Conditions → Events werden erkannt (max 2)', () => {
+eeTest('checkTriggers – planet_id Condition erfüllt → Event wird aktiv', () => {
   const { engine, state } = createMockEventEngine({
     state: { tradeRoutes: [{ from: 'p1', targetId: 'p2' }] }
   });
@@ -481,6 +493,20 @@ eeTest('checkTriggers – planet_id Condition nicht erfüllt → Event wird nich
   console.assert(active.length === 0);
 });
 
+eeTest('checkTriggers – story_tag_exists Condition (true/false)', () => {
+  const { engine, state } = createMockEventEngine();
+  state.addStoryTag('first_deal');
+  const active = engine.checkTriggers();
+  console.assert(active.some(e => e.id === 'ev_story_tag'), 'story_tag_exists sollte triggern wenn Tag vorhanden');
+});
+
+eeTest('checkTriggers – blackmarket_deals_with_faction_min', () => {
+  const { engine, state } = createMockEventEngine();
+  state.blackmarketMetrics.dealsPerFaction['f1'] = 3;
+  const active = engine.checkTriggers();
+  console.assert(active.some(e => e.id === 'ev_blackmarket_deals'), 'blackmarket_deals_with_faction_min sollte triggern');
+});
+
 eeTest('executeEvent – Costs + Effects werden korrekt angewendet', () => {
   const { engine, state } = createMockEventEngine();
   const result = engine.executeEvent('ev_trade_opportunity', 'opt_accept');
@@ -489,19 +515,20 @@ eeTest('executeEvent – Costs + Effects werden korrekt angewendet', () => {
   console.assert(result.description.includes('Entscheidung'));
 });
 
-eeTest('executeEvent – Risk-Roll Success-Pfad', () => {
+eeTest('executeEvent – Risk-Roll Success-Pfad (Effekt landet in result.changes)', () => {
   const { engine, state, rng } = createMockEventEngine();
   rng.next = () => 0.3; // < 0.6 → Success
-  state.player.corruptionScore = 25; // triggert das Risk-Event
+  state.player.corruptionScore = 25;
   engine.checkTriggers();
   const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
-  console.assert(state.company.reputation === 60, 'Success-Effect angewendet');
+  console.assert(result.changes.company_reputation === 10, 'Success-Effect landet korrekt in result.changes');
+  console.assert(state.company.reputation === 50, 'State wird bei success_effects nicht direkt geändert');
 });
 
 eeTest('executeEvent – Risk-Roll Failure + GameOver', () => {
   const { engine, state, rng } = createMockEventEngine();
   let call = 0;
-  rng.next = () => { call++; return call === 1 ? 0.8 : 0.2; }; // Failure + game_over_chance
+  rng.next = () => { call++; return call === 1 ? 0.8 : 0.2; };
   state.player.corruptionScore = 25;
   engine.checkTriggers();
   const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
