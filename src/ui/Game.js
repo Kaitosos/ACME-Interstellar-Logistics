@@ -1,7 +1,11 @@
 /*
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
- * 
+ *
+ * Refactoring (Commit 1/3 für #56):
+ * - StarMap-Komponente extrahiert und delegiert (Canvas-Logik ausgelagert)
+ * - Game.js bleibt Orchestrator mit klaren Verantwortlichkeiten
+ *
  * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
  * Fix: Hardcoded ship selection vollständig entfernt
  * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt (Blocker "nested interactive" behoben)
@@ -13,6 +17,7 @@ import { GameLoop } from '../game/GameLoop.js';
 import { SaveManager } from '../storage/SaveManager.js';
 import { UniverseGenerator } from '../universe/UniverseGenerator.js';
 import { SeededRNG } from '../core/SeededRNG.js';
+import { StarMap } from './StarMap.js';
 
 export class Game {
   constructor() {
@@ -24,10 +29,7 @@ export class Game {
     this.currentPhase = 1;
     this.selectedShipForSell = null;
     this.selectedPlanetForRoute = null;
-    this.canvas = null;
-    this.ctx = null;
-    this.planetsOnMap = [];
-    this._resizeObserver = null;
+    this.starMap = null;
   }
 
   async init() {
@@ -52,7 +54,12 @@ export class Game {
     this.state.unlockedFeatures = ['embezzlement_slider'];
 
     this._setupEventDelegation();
-    this._setupStarMap();
+
+    // StarMap extrahiert (Commit 1 für #56) – saubere Delegation statt monolithischer Canvas-Logik
+    this.canvas = document.getElementById('starmap');
+    this.starMap = new StarMap(this.canvas, this._onPlanetSelectedFromMap.bind(this));
+    this.starMap.setup();
+
     await this._setupSaveLoad();
 
     this.renderAll();
@@ -176,118 +183,21 @@ export class Game {
     return false;
   }
 
-  _setupStarMap() {
-    this.canvas = document.getElementById('starmap');
-    this.ctx = this.canvas.getContext('2d', { alpha: true });
+  // Callback from StarMap component (Commit 1 für #56)
+  // Keeps Game as single source of truth for route planning UI state
+  _onPlanetSelectedFromMap(planet) {
+    this.selectedPlanetForRoute = planet.id;
+    const fromSel = document.getElementById('route-from');
+    if (fromSel) fromSel.value = planet.id;
 
-    this.canvas.addEventListener('click', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const scaleX = this.canvas.width / rect.width;
-      const scaleY = this.canvas.height / rect.height;
-      const x = (e.clientX - rect.left) * scaleX;
-      const y = (e.clientY - rect.top) * scaleY;
-      this._handleStarMapClick(x, y);
-    });
+    this._populateRouteTargetSelect(planet);
+    this._updateRoutePreview();
 
-    this._resizeCanvas();
-
-    this._resizeObserver = new ResizeObserver(() => {
-      this._resizeCanvas();
-    });
-    this._resizeObserver.observe(this.canvas.parentElement);
-  }
-
-  _resizeCanvas() {
-    const container = this.canvas.parentElement;
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (w > 0 && h > 0 && (this.canvas.width !== w || this.canvas.height !== h)) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-      this._drawStarMap();
-    }
-  }
-
-  _drawStarMap(highlightPlanetId = null) {
-    if (!this.ctx || !this.state?.universe?.planets) return;
-    const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-
-    ctx.fillStyle = '#0a0c12';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#334455';
-    for (let i = 0; i < 80; i++) {
-      ctx.fillRect((i * 37) % w, (i * 61) % h, 1, 1);
+    if (this.starMap && this.state?.universe?.planets) {
+      this.starMap.render(this.state.universe.planets, this.state.tradeRoutes || [], planet.id);
     }
 
-    this.planetsOnMap = [];
-    const planets = this.state.universe.planets;
-
-    planets.forEach((planet, idx) => {
-      const x = planet.location.x * (w / 1100);
-      const y = planet.location.y * (h / 520);
-      const size = Math.max(6, Math.min(18, (planet.attributes.marketSize || 60) / 7));
-
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, Math.PI * 2);
-      const gov = planet.governmentType;
-      ctx.fillStyle = gov === 'corporatocracy' ? '#4a9eff' : gov === 'anarchy' ? '#ff6b4a' : gov === 'democracy' ? '#4ade80' : '#c084fc';
-      ctx.fill();
-
-      if (highlightPlanetId === planet.id) {
-        ctx.strokeStyle = '#00f0ff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = '#e6e8ed';
-      ctx.font = '11px system-ui';
-      ctx.fillText(planet.name, x + size + 4, y + 4);
-
-      this.planetsOnMap.push({ planet, x, y, size });
-    });
-
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 1.5;
-    this.state.tradeRoutes.forEach(route => {
-      const fromP = this.planetsOnMap.find(p => p.planet.id === route.from);
-      const toP = this.planetsOnMap.find(p => p.planet.id === route.targetId);
-      if (fromP && toP) {
-        ctx.beginPath();
-        ctx.moveTo(fromP.x, fromP.y);
-        ctx.lineTo(toP.x, toP.y);
-        ctx.stroke();
-        const midX = (fromP.x + toP.x) / 2;
-        const midY = (fromP.y + toP.y) / 2;
-        ctx.fillStyle = '#00f0ff';
-        ctx.fillRect(midX - 2, midY - 2, 4, 4);
-      }
-    });
-  }
-
-  _handleStarMapClick(x, y) {
-    let closest = null;
-    let minDist = Infinity;
-    this.planetsOnMap.forEach(p => {
-      const d = Math.hypot(p.x - x, p.y - y);
-      if (d < p.size + 12 && d < minDist) {
-        minDist = d;
-        closest = p.planet;
-      }
-    });
-    if (closest) {
-      this.selectedPlanetForRoute = closest.id;
-      const fromSel = document.getElementById('route-from');
-      if (fromSel) fromSel.value = closest.id;
-
-      this._populateRouteTargetSelect(closest);
-      this._updateRoutePreview();
-      this._drawStarMap(closest.id);
-
-      this._showToast(`Planet ${closest.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
-    }
+    this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
   }
 
   _populateRouteTargetSelect(planet) {
@@ -366,7 +276,7 @@ export class Game {
       const checkbox = item.querySelector('input[type="checkbox"]');
       checkbox.addEventListener('change', () => {
         item.classList.toggle('checked', checkbox.checked);
-        item.setAttribute('aria-checked', checkbox.checked);
+        item.setAttribute('aria-checked', cb.checked);
         this._updateRoutePreview();
         this._updateSelectedShipsCount();
       });
@@ -468,7 +378,7 @@ export class Game {
   _handleCreateRoute() {
     const from = document.getElementById('route-from').value;
     const targetVal = document.getElementById('route-target').value;
-    const emb = parseInt(document.getElementById('embezzlement').value) || 0;
+    const emb = parseInt(document.getElementById('embezzlement')).value || 0;
 
     if (!from || !targetVal) {
       this._showToast('Bitte Von und Ziel auswählen.', 'warning');
@@ -488,7 +398,7 @@ export class Game {
     try {
       this.gameLoop.routeManager.planRoute(from, targetId, targetType, shipIds, emb);
       this._showToast(`Route mit ${shipIds.length} Schiff(en) geplant. Gute Entscheidung – oder auch nicht.`, 'success');
-      
+
       this.renderAll();
       this._updateHUD();
     } catch (e) {
@@ -502,7 +412,12 @@ export class Game {
     this._populatePlanetSelects();
     this._renderActiveRoutes();           // Issue #33 - Aktive Routen Übersicht
     this._renderRouteShipSelection();
-    this._drawStarMap();
+
+    // Delegiert an extrahierte StarMap-Komponente (Commit 1 für #56)
+    if (this.starMap && this.state?.universe?.planets) {
+      this.starMap.render(this.state.universe.planets, this.state.tradeRoutes || []);
+    }
+
     this._updateHUD();
     if (this.currentPhase === 2) this._renderPhase2();
     if (this.currentPhase === 3) this._renderPhase3();
@@ -652,7 +567,7 @@ export class Game {
   _switchPhase(phase) {
     this.currentPhase = phase;
     document.querySelectorAll('#phase1-view, #phase2-view, #phase3-view').forEach(el => el.classList.add('hidden'));
-    
+
     if (phase === 1) {
       document.getElementById('phase1-view').classList.remove('hidden');
       this.gameLoop.startPhase1();
@@ -702,7 +617,7 @@ export class Game {
       card.className = 'card';
       card.style.marginBottom = '12px';
       card.innerHTML = `<h4>${ev.title}</h4><p style="font-style:italic;">${ev.flavorText}</p>`;
-      
+
       const optsDiv = document.createElement('div');
       (ev.options || []).forEach(opt => {
         const btn = document.createElement('button');
@@ -723,7 +638,7 @@ export class Game {
     try {
       const result = this.gameLoop.eventEngine.executeEvent(eventId, optionId);
       this._showToast(result.description, result.isGameOver ? 'error' : 'info', 6000);
-      
+
       if (result.isGameOver) {
         setTimeout(() => this._showGameOver(result.gameOverType), 1200);
       }
@@ -739,7 +654,7 @@ export class Game {
     try {
       const res = this.gameLoop.npcManager.interactWithNPC(npcId, type);
       this._showToast(res.message, res.success ? 'success' : 'warning', 5500);
-      
+
       if (res.gameOverRisk) {
         setTimeout(() => this._showGameOver('personal_scandal'), 1500);
       }
@@ -781,7 +696,7 @@ export class Game {
     const success = this.gameLoop.routeManager.cancelRoute(routeId);
 
     if (success) {
-      this._showToast('Route erfolgreich abgebrochen. Schiff ist wieder im Hangar.', 'success');
+      this._showToast('Route erfolb reich abgebrochen. Schiff ist wieder im Hangar.', 'success');
       this.renderAll();
       this._updateHUD();
     } else {
@@ -858,7 +773,7 @@ export class Game {
               Letzter Profit: <span style="color:#00d68f;">${(route.lastProfit || 0).toLocaleString()} Cr</span>
             </span>
           </div>
-          <button data-action="cancel-route" data-route-id="${route.id}" 
+          <button data-action="cancel-route" data-route-id="${route.id}"
                   class="ship-action-btn cancel-route" style="margin-top:2px; white-space:nowrap;">
             Abbrechen
           </button>
@@ -952,7 +867,7 @@ export class Game {
         const item = document.createElement('div');
         item.className = 'save-item';
         const dateStr = new Date(save.date).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-        
+
         item.innerHTML = `
           <div style="flex:1; min-width:0;">
             <strong>${save.name}</strong><br>
@@ -963,7 +878,7 @@ export class Game {
             <button class="secondary load-save-btn" style="font-size:12px; padding:6px 14px;">Laden</button>
           </div>
         `;
-        
+
         const loadBtn = item.querySelector('.load-save-btn');
         loadBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
@@ -990,12 +905,12 @@ export class Game {
             this._showToast('Fehler beim Löschen: ' + err.message, 'error');
           }
         };
-        
+
         item.onclick = async () => {
           modal.classList.remove('active');
           await this._loadGame(save.name);
         };
-        
+
         listContainer.appendChild(item);
       });
     } catch (e) {
