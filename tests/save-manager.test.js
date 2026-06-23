@@ -123,7 +123,7 @@ globalThis.indexedDB = createMockIndexedDBForTests();
   const t = createTestRunner('SaveManager');
 
   // 1. save() + load() Roundtrip
-  await t.test('save() + load() Roundtrip mit gameState.round', async () => {
+  await t.asyncTest('save() + load() Roundtrip mit gameState.round', async () => {
     const sm = new SaveManager('test_roundtrip_' + Date.now());
     const gameState = { round: 42, company: { capital: 123456 } };
     await sm.save('slot1', gameState);
@@ -134,14 +134,14 @@ globalThis.indexedDB = createMockIndexedDBForTests();
   });
 
   // 2. load nicht-existierend → null
-  await t.test('load() nicht-existierender Save → null', async () => {
+  await t.asyncTest('load() nicht-existierender Save → null', async () => {
     const sm = new SaveManager('test_nonexist_' + Date.now());
     const loaded = await sm.load('ghost');
     assert.strictEqual(loaded, null);
   });
 
   // 3. listSaves Sortierung – deterministisch (kein brittle setTimeout mehr)
-  await t.test('listSaves() Sortierung absteigend nach date + Inhalt', async () => {
+  await t.asyncTest('listSaves() Sortierung absteigend nach date + Inhalt', async () => {
     // Deterministischer Date-Mock nur für diesen Test (vermeidet Timing-Flakiness)
     const OriginalDate = globalThis.Date;
     let time = 1000000000000; // fester Start
@@ -173,7 +173,7 @@ globalThis.indexedDB = createMockIndexedDBForTests();
   });
 
   // 4. deleteSave + anschließend nicht mehr vorhanden
-  await t.test('deleteSave() entfernt Save korrekt', async () => {
+  await t.asyncTest('deleteSave() entfernt Save korrekt', async () => {
     const sm = new SaveManager('test_delete_' + Date.now());
     await sm.save('toDelete', { round: 10 });
     await sm.deleteSave('toDelete');
@@ -184,7 +184,7 @@ globalThis.indexedDB = createMockIndexedDBForTests();
   });
 
   // 5. Mehrfacher init() + lazy init
-  await t.test('init() mehrfach + lazy init in save/load', async () => {
+  await t.asyncTest('init() mehrfach + lazy init in save/load', async () => {
     const sm = new SaveManager('test_init_' + Date.now());
     await sm.init();
     await sm.init();
@@ -194,7 +194,7 @@ globalThis.indexedDB = createMockIndexedDBForTests();
   });
 
   // 6. listSaves auf leerer DB
-  await t.test('listSaves() auf leerer Datenbank → []', async () => {
+  await t.asyncTest('listSaves() auf leerer Datenbank → []', async () => {
     const sm = new SaveManager('test_empty_' + Date.now());
     const list = await sm.listSaves();
     assert.ok(Array.isArray(list));
