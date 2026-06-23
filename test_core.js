@@ -1,5 +1,6 @@
 // Quick Node test for core systems
 import { SeededRNG } from './src/core/SeededRNG.js';
+import assert from 'node:assert/strict';
 import { FormulaEvaluator } from './src/core/FormulaEvaluator.js';
 import { GameState } from './src/core/GameState.js';
 import { RouteManager } from './src/trade/RouteManager.js';
@@ -47,35 +48,35 @@ function test(name, fn) {
 
 // 1. Grundlegende Arithmetik & Fallback bei ungültigen Eingaben
 test('leere/ungültige Formel → 0 (Fallback)', () => {
-  console.assert(evaluator.evaluate('', {}) === 0, 'empty string');
-  console.assert(evaluator.evaluate(null, {}) === 0, 'null');
-  console.assert(evaluator.evaluate(undefined, {}) === 0, 'undefined');
-  console.assert(evaluator.evaluate('invalid syntax !!!', {}) === 0, 'bad syntax');
+  assert.ok(evaluator.evaluate('', {}) === 0, 'empty string');
+  assert.ok(evaluator.evaluate(null, {}) === 0, 'null');
+  assert.ok(evaluator.evaluate(undefined, {}) === 0, 'undefined');
+  assert.ok(evaluator.evaluate('invalid syntax !!!', {}) === 0, 'bad syntax');
 });
 
 // 2. Basis-Arithmetik + Operatoren
 test('einfache Arithmetik mit Variablen', () => {
-  console.assert(evaluator.evaluate('base_profit * 1.5 + 200', { base_profit: 1000 }) === 1700);
+  assert.ok(evaluator.evaluate('base_profit * 1.5 + 200', { base_profit: 1000 }) === 1700);
 });
 
 // 3. Built-in Funktionen (min, max, clamp)
 test('min / max / clamp Funktionen', () => {
-  console.assert(evaluator.evaluate('max(10, min(50, clamp(value, 0, 100)))', { value: 75 }) === 50);
-  console.assert(evaluator.evaluate('clamp(150, 0, 100)', {}) === 100);
-  console.assert(evaluator.evaluate('min(5, 10, 3)', {}) === 3);
+  assert.ok(evaluator.evaluate('max(10, min(50, clamp(value, 0, 100)))', { value: 75 }) === 50);
+  assert.ok(evaluator.evaluate('clamp(150, 0, 100)', {}) === 100);
+  assert.ok(evaluator.evaluate('min(5, 10, 3)', {}) === 3);
 });
 
 // 4. Ternärer Operator (wichtig für bedingte Formeln)
 test('ternärer Operator', () => {
   const result = evaluator.evaluate('distance > 5 ? high_risk : low_risk', { distance: 7, high_risk: 0.8, low_risk: 0.2 });
-  console.assert(result === 0.8);
+  assert.ok(result === 0.8);
 });
 
 // 5. Prefixed Variablen (ship.* / planet.*)
 test('prefixed Variablen (ship.* / planet.*)', () => {
   const ctx = { ship: { cargo_capacity: 120, speed: 3 }, planet: { distance: 4 } };
-  console.assert(evaluator.evaluate('ship.cargo_capacity * 2', ctx) === 240);
-  console.assert(evaluator.evaluate('planet.distance + 1', ctx) === 5);
+  assert.ok(evaluator.evaluate('ship.cargo_capacity * 2', ctx) === 240);
+  assert.ok(evaluator.evaluate('planet.distance + 1', ctx) === 5);
 });
 
 // 6. Bare Context-Keys (wie in balance.json Formeln verwendet)
@@ -84,13 +85,13 @@ test('bare Context-Keys + maturity_bonus (realistischer Fall)', () => {
     'base_profit * max(0.4, 1 - distance * 0.06) * (1 + maturity_bonus)',
     { base_profit: 950, distance: 4, maturity_bonus: 0.12 }
   );
-  console.assert(Math.round(result) === 1098);
+  assert.ok(Math.round(result) === 1098);
 });
 
 // 7. Error-Handling: Kein Crash bei ungültiger Formel, immer Fallback 0
 test('ungültige Formel gibt 0 zurück (kein Throw)', () => {
-  console.assert(evaluator.evaluate('foo( / bar', { x: 1 }) === 0);
-  console.assert(evaluator.evaluate('ctx.nonexistent + 1', {}) === 1); // nonexistent var → NaN → 0 durch isFinite
+  assert.ok(evaluator.evaluate('foo( / bar', { x: 1 }) === 0);
+  assert.ok(evaluator.evaluate('ctx.nonexistent + 1', {}) === 1); // nonexistent var → NaN → 0 durch isFinite
 });
 
 console.log(`\nFormulaEvaluator Tests abgeschlossen: ${passed} passed, ${failed} failed`);
@@ -145,11 +146,11 @@ gsTest('Roundtrip: initialer State → serialize → deserialize → identische 
   const serialized = state1.serialize();
   const state2 = GameState.deserialize(serialized, testBalance);
 
-  console.assert(state2.round === 7, 'round');
-  console.assert(state2.phase === 2, 'phase');
-  console.assert(state2.company.capital === 1250000, 'company.capital');
-  console.assert(state2.hasStoryTag('first_deal'), 'storyTags');
-  console.assert(state2.seed === 'seed-roundtrip-42', 'seed');
+  assert.ok(state2.round === 7, 'round');
+  assert.ok(state2.phase === 2, 'phase');
+  assert.ok(state2.company.capital === 1250000, 'company.capital');
+  assert.ok(state2.hasStoryTag('first_deal'), 'storyTags');
+  assert.ok(state2.seed === 'seed-roundtrip-42', 'seed');
 });
 
 gsTest('RNG-State wird korrekt restored (deterministische Sequenz nach Load)', () => {
@@ -166,7 +167,7 @@ gsTest('RNG-State wird korrekt restored (deterministische Sequenz nach Load)', (
   const loaded = GameState.deserialize(serialized, testBalance);
   const loadedVal3 = loaded.rng.next();
 
-  console.assert(loadedVal3 === val3, `RNG nach Deserialize muss val3=${val3} liefern`);
+  assert.ok(loadedVal3 === val3, `RNG nach Deserialize muss val3=${val3} liefern`);
 });
 
 gsTest('Komplexe Objekte (tradeRoutes, npcs, activeAffairs, universe) werden korrekt serialisiert', () => {
@@ -179,10 +180,10 @@ gsTest('Komplexe Objekte (tradeRoutes, npcs, activeAffairs, universe) werden kor
   const serialized = state1.serialize();
   const state2 = GameState.deserialize(serialized, testBalance);
 
-  console.assert(state2.tradeRoutes.length === 1 && state2.tradeRoutes[0].id === 'r1');
-  console.assert(state2.npcs.length === 1 && state2.npcs[0].name === 'Test NPC');
-  console.assert(state2.player.activeAffairs.length === 1);
-  console.assert(state2.universe.planets.length === 1);
+  assert.ok(state2.tradeRoutes.length === 1 && state2.tradeRoutes[0].id === 'r1');
+  assert.ok(state2.npcs.length === 1 && state2.npcs[0].name === 'Test NPC');
+  assert.ok(state2.player.activeAffairs.length === 1);
+  assert.ok(state2.universe.planets.length === 1);
 });
 
 // ----------------------------------------------------
@@ -197,7 +198,7 @@ gsTest('Version wird beim Deserialize ignoriert und auf 2 gesetzt', () => {
     version: 1
   };
   const state = GameState.deserialize(oldSave, testBalance);
-  console.assert(state.version === 2, 'version sollte immer 2 sein');
+  assert.ok(state.version === 2, 'version sollte immer 2 sein');
 });
 
 gsTest('Deserialize mit wirklich partiellen Daten (fehlende Top-Level-Keys + RNG funktioniert)', () => {
@@ -209,17 +210,17 @@ gsTest('Deserialize mit wirklich partiellen Daten (fehlende Top-Level-Keys + RNG
   };
   const state = GameState.deserialize(partial, testBalance);
 
-  console.assert(state.round === 12);
-  console.assert(Array.isArray(state.tradeRoutes) && state.tradeRoutes.length === 0);
-  console.assert(state.pendingTrainingModule === null);
-  console.assert(state.player && Array.isArray(state.player.activeAffairs));
-  console.assert(state.company && typeof state.company.capital === 'number');
-  console.assert(state.blackmarketMetrics && typeof state.blackmarketMetrics.dealsTotal === 'number');
+  assert.ok(state.round === 12);
+  assert.ok(Array.isArray(state.tradeRoutes) && state.tradeRoutes.length === 0);
+  assert.ok(state.pendingTrainingModule === null);
+  assert.ok(state.player && Array.isArray(state.player.activeAffairs));
+  assert.ok(state.company && typeof state.company.capital === 'number');
+  assert.ok(state.blackmarketMetrics && typeof state.blackmarketMetrics.dealsTotal === 'number');
 
   // RNG muss nach partiellem Load weiter funktionieren
   const r1 = state.rng.next();
   const r2 = state.rng.next();
-  console.assert(typeof r1 === 'number' && typeof r2 === 'number');
+  assert.ok(typeof r1 === 'number' && typeof r2 === 'number');
 });
 
 gsTest('Fehlender rngState führt zu Runtime-Fehler (aktuelles Verhalten)', () => {
@@ -236,7 +237,7 @@ gsTest('Fehlender rngState führt zu Runtime-Fehler (aktuelles Verhalten)', () =
   } catch (e) {
     crashed = true;
   }
-  console.assert(crashed === true, 'Erwartet: Crash bei fehlendem rngState');
+  assert.ok(crashed === true, 'Erwartet: Crash bei fehlendem rngState');
 });
 
 console.log(`\nGameState Tests abgeschlossen: ${gsPassed} passed, ${gsFailed} failed`);
@@ -317,42 +318,42 @@ function createMockRouteManager() {
 rmTest('planRoute – gültige Parameter + embezzlementPercent', () => {
   const { rm, state } = createMockRouteManager();
   const route = rm.planRoute('p1', 'p2', 'planet', ['s1'], 10);
-  console.assert(route.id.startsWith('route_'), 'route id');
-  console.assert(state.tradeRoutes.length === 1, 'route in state');
-  console.assert(state.ownedShips[0].currentRouteId === route.id, 'ship assigned');
+  assert.ok(route.id.startsWith('route_'), 'route id');
+  assert.ok(state.tradeRoutes.length === 1, 'route in state');
+  assert.ok(state.ownedShips[0].currentRouteId === route.id, 'ship assigned');
 });
 
 rmTest('planRoute – ungültige Parameter wirft Error', () => {
   const { rm } = createMockRouteManager();
   let threw = false;
   try { rm.planRoute(null, 'p2', 'planet', ['s1']); } catch (e) { threw = true; }
-  console.assert(threw, 'sollte Error werfen');
+  assert.ok(threw, 'sollte Error werfen');
 });
 
 rmTest('planRoute – ungültiges embezzlementPercent (15) wirft Error', () => {
   const { rm } = createMockRouteManager();
   let threw = false;
   try { rm.planRoute('p1', 'p2', 'planet', ['s1'], 15); } catch (e) { threw = true; }
-  console.assert(threw, 'sollte Error bei ungültigem embezzlementPercent werfen');
+  assert.ok(threw, 'sollte Error bei ungültigem embezzlementPercent werfen');
 });
 
 rmTest('calculateProfit – Basis + Embezzlement + Blackmarket', () => {
   const { rm, state } = createMockRouteManager();
   const route = rm.planRoute('p1', 'p2', 'blackmarket', ['s1', 's2'], 20);
   const profit = rm.calculateProfit(route);
-  console.assert(typeof profit.companyProfit === 'number' && profit.companyProfit > 0, 'companyProfit');
-  console.assert(profit.personalProfit > 0, 'personalProfit bei Embezzlement');
-  console.assert(profit.auditRiskIncrease > 0, 'auditRiskIncrease');
-  console.assert(profit.successChance >= 0.55 && profit.successChance <= 0.98, 'successChance');
+  assert.ok(typeof profit.companyProfit === 'number' && profit.companyProfit > 0, 'companyProfit');
+  assert.ok(profit.personalProfit > 0, 'personalProfit bei Embezzlement');
+  assert.ok(profit.auditRiskIncrease > 0, 'auditRiskIncrease');
+  assert.ok(profit.successChance >= 0.55 && profit.successChance <= 0.98, 'successChance');
 });
 
 rmTest('executeAllRoutes – Erfolg + Blackmarket-Metriken + State-Änderung', () => {
   const { rm, state } = createMockRouteManager();
   rm.planRoute('p1', 'p2', 'blackmarket', ['s1'], 0);
   const results = rm.executeAllRoutes();
-  console.assert(results.length === 1 && results[0].success === true, 'success result');
-  console.assert(state.company.capital > 1000000, 'capital increased');
-  console.assert(state.blackmarketMetrics.dealsTotal === 1, 'blackmarket deal counted');
+  assert.ok(results.length === 1 && results[0].success === true, 'success result');
+  assert.ok(state.company.capital > 1000000, 'capital increased');
+  assert.ok(state.blackmarketMetrics.dealsTotal === 1, 'blackmarket deal counted');
 });
 
 rmTest('executeAllRoutes – Misserfolg reduziert Capital + BoardConfidence', () => {
@@ -361,23 +362,23 @@ rmTest('executeAllRoutes – Misserfolg reduziert Capital + BoardConfidence', ()
   state.rng.next = () => 0.1;
   rm.planRoute('p1', 'p2', 'planet', ['s1'], 0);
   rm.executeAllRoutes();
-  console.assert(state.company.capital < 1000000, 'capital decreased on failure');
-  console.assert(state.company.boardConfidence < 60, 'boardConfidence decreased');
+  assert.ok(state.company.capital < 1000000, 'capital decreased on failure');
+  assert.ok(state.company.boardConfidence < 60, 'boardConfidence decreased');
 });
 
 rmTest('cancelRoute – entfernt Route und gibt Schiffe frei', () => {
   const { rm, state } = createMockRouteManager();
   const route = rm.planRoute('p1', 'p2', 'planet', ['s1'], 0);
   const ok = rm.cancelRoute(route.id);
-  console.assert(ok === true, 'cancel returned true');
-  console.assert(state.tradeRoutes.length === 0, 'route removed');
-  console.assert(state.ownedShips[0].currentRouteId === null, 'ship freed');
+  assert.ok(ok === true, 'cancel returned true');
+  assert.ok(state.tradeRoutes.length === 0, 'route removed');
+  assert.ok(state.ownedShips[0].currentRouteId === null, 'ship freed');
 });
 
 rmTest('cancelRoute – nicht-existierende routeId gibt false zurück', () => {
   const { rm } = createMockRouteManager();
   const ok = rm.cancelRoute('route_does_not_exist');
-  console.assert(ok === false, 'cancel non-existing should return false');
+  assert.ok(ok === false, 'cancel non-existing should return false');
 });
 
 console.log(`\nRouteManager Tests abgeschlossen: ${rmPassed} passed, ${rmFailed} failed`);
@@ -449,7 +450,7 @@ function createMockEventEngine(overrides = {}) {
                     success_effects: { company_reputation: 10 },
                     failure_effects: { flavor: 'Fehlschlag', game_over_chance: 0.3, game_over_type: 'prison' }
                   }
-                }
+                ]
               ]
             },
             {
@@ -489,36 +490,36 @@ eeTest('checkTriggers – planet_id Condition erfüllt → Event wird aktiv', ()
     state: { tradeRoutes: [{ from: 'p1', targetId: 'p2' }] }
   });
   const active = engine.checkTriggers();
-  console.assert(active.length === 1, 'nur das planet_id-Event sollte triggern');
-  console.assert(active[0].id === 'ev_trade_opportunity');
-  console.assert(state.activeEvents.length === 1, 'activeEvents wird korrekt befüllt');
+  assert.ok(active.length === 1, 'nur das planet_id-Event sollte triggern');
+  assert.ok(active[0].id === 'ev_trade_opportunity');
+  assert.ok(state.activeEvents.length === 1, 'activeEvents wird korrekt befüllt');
 });
 
 eeTest('checkTriggers – planet_id Condition nicht erfüllt → Event wird nicht aktiv', () => {
   const { engine } = createMockEventEngine({ state: { tradeRoutes: [] } });
   const active = engine.checkTriggers();
-  console.assert(active.length === 0);
+  assert.ok(active.length === 0);
 });
 
 eeTest('checkTriggers – story_tag_exists Condition (true/false)', () => {
   const { engine, state } = createMockEventEngine();
   state.addStoryTag('first_deal');
   const active = engine.checkTriggers();
-  console.assert(active.some(e => e.id === 'ev_story_tag'), 'story_tag_exists sollte triggern wenn Tag vorhanden');
+  assert.ok(active.some(e => e.id === 'ev_story_tag'), 'story_tag_exists sollte triggern wenn Tag vorhanden');
 });
 
 eeTest('checkTriggers – blackmarket_deals_with_faction_min', () => {
   const { engine, state } = createMockEventEngine();
   state.blackmarketMetrics.dealsPerFaction['f1'] = 3;
   const active = engine.checkTriggers();
-  console.assert(active.some(e => e.id === 'ev_blackmarket_deals'), 'blackmarket_deals_with_faction_min sollte triggern');
+  assert.ok(active.some(e => e.id === 'ev_blackmarket_deals'), 'blackmarket_deals_with_faction_min sollte triggern');
 });
 
 eeTest('checkTriggers – audit_risk_min Condition', () => {
   const { engine, state } = createMockEventEngine();
   state.company.auditRisk = 30;
   const active = engine.checkTriggers();
-  console.assert(active.some(e => e.id === 'ev_audit_risk'), 'audit_risk_min sollte triggern');
+  assert.ok(active.some(e => e.id === 'ev_audit_risk'), 'audit_risk_min sollte triggern');
 });
 
 eeTest('checkTriggers – mehrere Events gleichzeitig (slice(0,2) Logik)', () => {
@@ -527,15 +528,15 @@ eeTest('checkTriggers – mehrere Events gleichzeitig (slice(0,2) Logik)', () =>
   state.blackmarketMetrics.dealsPerFaction['f1'] = 3;
   state.addStoryTag('first_deal');
   const active = engine.checkTriggers();
-  console.assert(active.length <= 2, 'maximal 2 Events werden aktiviert');
+  assert.ok(active.length <= 2, 'maximal 2 Events werden aktiviert');
 });
 
 eeTest('executeEvent – Costs + Effects werden korrekt angewendet', () => {
   const { engine, state } = createMockEventEngine();
   const result = engine.executeEvent('ev_trade_opportunity', 'opt_accept');
-  console.assert(state.company.capital === 995000, 'Capital abgezogen');
-  console.assert(state.company.reputation === 55, 'Reputation erhöht');
-  console.assert(result.description.includes('Entscheidung'));
+  assert.ok(state.company.capital === 995000, 'Capital abgezogen');
+  assert.ok(state.company.reputation === 55, 'Reputation erhöht');
+  assert.ok(result.description.includes('Entscheidung'));
 });
 
 eeTest('executeEvent – Risk-Roll Success-Pfad (Effekt landet in result.changes)', () => {
@@ -544,8 +545,8 @@ eeTest('executeEvent – Risk-Roll Success-Pfad (Effekt landet in result.changes
   state.player.corruptionScore = 25;
   engine.checkTriggers();
   const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
-  console.assert(result.changes.company_reputation === 10, 'Success-Effect landet korrekt in result.changes');
-  console.assert(state.company.reputation === 50, 'State wird bei success_effects nicht direkt geändert');
+  assert.ok(result.changes.company_reputation === 10, 'Success-Effect landet korrekt in result.changes');
+  assert.ok(state.company.reputation === 50, 'State wird bei success_effects nicht direkt geändert');
 });
 
 eeTest('executeEvent – Risk-Roll Failure + GameOver', () => {
@@ -555,22 +556,22 @@ eeTest('executeEvent – Risk-Roll Failure + GameOver', () => {
   state.player.corruptionScore = 25;
   engine.checkTriggers();
   const result = engine.executeEvent('ev_risk_deal', 'opt_risk');
-  console.assert(result.isGameOver === true);
-  console.assert(result.gameOverType === 'prison');
+  assert.ok(result.isGameOver === true);
+  assert.ok(result.gameOverType === 'prison');
 });
 
 eeTest('executeEvent – ungültige Event-ID wirft Error', () => {
   const { engine } = createMockEventEngine();
   let threw = false;
   try { engine.executeEvent('does_not_exist', 'x'); } catch (e) { threw = true; }
-  console.assert(threw, 'sollte Error werfen');
+  assert.ok(threw, 'sollte Error werfen');
 });
 
 eeTest('executeEvent – ungültige Option-ID wirft Error', () => {
   const { engine } = createMockEventEngine();
   let threw = false;
   try { engine.executeEvent('ev_trade_opportunity', 'wrong_opt'); } catch (e) { threw = true; }
-  console.assert(threw);
+  assert.ok(threw);
 });
 
 console.log(`\nEventEngine Tests abgeschlossen: ${eePassed} passed, ${eeFailed} failed`);
