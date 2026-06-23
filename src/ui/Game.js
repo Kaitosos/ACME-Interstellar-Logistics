@@ -133,8 +133,13 @@ export class Game {
         this.selectedShipForSell = shipId;
         this._sellSelectedShip();
       } else if (action === 'cancel-route') {
-        const shipId = actionEl.dataset.shipId;
-        this._cancelRouteForShip(shipId);
+        const routeId = actionEl.dataset.routeId;
+        if (routeId) {
+          this._cancelRoute(routeId);
+        } else {
+          const shipId = actionEl.dataset.shipId;
+          this._cancelRouteForShip(shipId);
+        }
       } else if (action === 'confirm-phase2') {
         this._switchPhase(3);
       } else if (action === 'end-phase3') {
@@ -495,6 +500,7 @@ export class Game {
     this._renderHangar();
     this._renderNPCs();
     this._populatePlanetSelects();
+    this._renderActiveRoutes();           // Issue #33 - Aktive Routen Übersicht
     this._renderRouteShipSelection();
     this._drawStarMap();
     this._updateHUD();
@@ -783,6 +789,87 @@ export class Game {
     }
   }
 
+  // ============================================================
+  // Issue #33: Zentrale Übersicht aktiver Handelsrouten
+  // Kompakte, sofort verständliche Liste mit relevanten Infos
+  // Wiederverwendet bestehende Klassen & Event-Delegation
+  // ============================================================
+  _renderActiveRoutes() {
+    const container = document.getElementById('active-routes-list');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const routes = (this.state.tradeRoutes || []).filter(r => r.status === 'active');
+
+    if (routes.length === 0) {
+      container.innerHTML = `
+        <div style="color:#888; font-size:13px; padding:10px 6px; line-height:1.4;">
+          Noch keine aktiven Routen.<br>
+          <span style="font-size:12px;">Plane neue Routen über die Sternenkarte oder den Planer unten.</span>
+        </div>`;
+      return;
+    }
+
+    routes.forEach(route => {
+      const fromPlanet = this.state.universe?.planets?.find(p => p.id === route.from);
+      const targetPlanet = this.state.universe?.planets?.find(p => p.id === route.targetId);
+
+      let targetIcon = '🪐';
+      let targetName = targetPlanet?.name || route.targetId;
+      if (route.targetType === 'faction') {
+        targetIcon = '🤝';
+        targetName = `Fraktion ${route.targetId}`;
+      } else if (route.targetType === 'blackmarket') {
+        targetIcon = '🕶️';
+        targetName = `Schwarzmarkt`;
+      }
+
+      const ships = route.assignedShipIds
+        .map(id => {
+          const s = this.state.ownedShips.find(sh => sh.id === id);
+          const def = s ? this.config.getEntry('ships', s.configId) : null;
+          return def?.name || s?.configId || '';
+        })
+        .filter(Boolean);
+
+      const el = document.createElement('div');
+      el.className = 'ship-card';
+      el.style.marginBottom = '8px';
+
+      el.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+          <div style="flex:1; min-width:0; font-size:13px;">
+            <strong>${fromPlanet?.name || route.from} ${targetIcon} ${targetName}</strong><br>
+            <span style="color:#a8b0c0; font-size:12px;">
+              ${ships.length} Schiff(e): ${ships.slice(0, 2).join(', ')}${ships.length > 2 ? ' …' : ''}
+            </span><br>
+            <span style="font-size:12px;">
+              Runden: <strong>${route.activeRounds || 0}</strong> &nbsp;|&nbsp; 
+              Letzter Profit: <span style="color:#00d68f;">${(route.lastProfit || 0).toLocaleString()} Cr</span>
+            </span>
+          </div>
+          <button data-action="cancel-route" data-route-id="${route.id}" 
+                  class="ship-action-btn cancel-route" style="margin-top:2px; white-space:nowrap;">
+            Abbrechen
+          </button>
+        </div>
+      `;
+
+      container.appendChild(el);
+    });
+  }
+
+  _cancelRoute(routeId) {
+    const success = this.gameLoop.routeManager.cancelRoute(routeId);
+    if (success) {
+      this._showToast('Route erfolgreich abgebrochen. Schiffe sind wieder im Hangar.', 'success');
+      this.renderAll();
+      this._updateHUD();
+    } else {
+      this._showToast('Fehler beim Abbrechen der Route.', 'error');
+    }
+  }
+
   _advanceToNextPhaseOrEnd() {
     if (this.currentPhase === 1) {
       this._switchPhase(2);
@@ -1018,8 +1105,6 @@ export class Game {
       pageIndex++;
       if (pageIndex >= mod.pages.length) {
         modal.classList.remove('active');
-        this.state.completedTrainingModules.push(moduleId);
-        this._showToast('Schulung abgeschlossen. Der Vorstand ist stolz auf Ihre Weiterbildung.', 'success');
         return;
       }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
