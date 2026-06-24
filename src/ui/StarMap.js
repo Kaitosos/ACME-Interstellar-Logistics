@@ -6,7 +6,7 @@
  * - Rendering von Planeten + aktiven Handelsrouten + Highlighting
  * - Hit-Detection bei Klick
  *
- * Design-Entscheidung: Callback statt direkter DOM-Manipulation oder State-Zugriff,
+ * Design-Entscheidung: Callback statt direkter DOM-Manipulation,
  * damit die Komponente rein visuell/interaktiv bleibt und Game.js die Business-Logik
  * (Select-Updates, Preview, Toast) behält. Das wahrt Separation of Concerns.
  *
@@ -25,7 +25,6 @@ export class StarMap {
   }
 
   _setupListeners() {
-    // Click-Handling mit korrekter Koordinaten-Umrechnung (DPI/Retina-sicher)
     this.canvas.addEventListener('click', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       const scaleX = this.canvas.width / rect.width;
@@ -41,9 +40,6 @@ export class StarMap {
     this._resizeObserver.observe(this.canvas.parentElement);
   }
 
-  /**
-   * Initialisiert die Canvas-Größe (wird von Game.js nach Instanziierung aufgerufen).
-   */
   setup() {
     this._resize();
   }

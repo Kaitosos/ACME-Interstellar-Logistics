@@ -1,14 +1,14 @@
 /*
  * Game - Haupt-UI Klasse. Initialisiert alles, rendert Views, handhabt Interaktionen via Event Delegation.
  * Nutzt EventBus für Kommunikation mit GameLoop / Managern.
- * 
- * Feature: Schiff-Auswahl im Routenplaner (Single + Multi-Ship Support)
- * Fix: Hardcoded ship selection vollständig entfernt
- * Accessibility-Verbesserungen (Issue #43): ARIA-Attribute, Roles und Keyboard-Support für Hangar & NPCs ergänzt (Blocker "nested interactive" behoben)
  *
- * Refactoring (Issue #56, Step 1): StarMap-Logik in eigenes Modul src/ui/StarMap.js ausgelagert.
- * Game.js delegiert nur noch – bessere Wartbarkeit & kleinere Datei.
- * Dies ist ein fokussierter erster Schritt (nicht die vollständige Lösung von #56).
+ * Refactoring für Issue #56:
+ * - StarMap extrahiert (saubere, fokussierte Komponente)
+ * - RoutePlanner extrahiert (Multi-Ship-Select, Preview, Validation)
+ * - Event-Handling mit actionHandlers-Map (kein monolithischer Switch mehr)
+ * - Game.js als schlanker Orchestrator
+ *
+ * Review Fixes: Duplikate entfernt, Initialisierungsreihenfolge korrigiert, Dead Code bereinigt.
  */
 import { ConfigLoader } from '../config/ConfigLoader.js';
 import { GameState } from '../core/GameState.js';
@@ -18,6 +18,7 @@ import { SaveManager } from '../storage/SaveManager.js';
 import { UniverseGenerator } from '../universe/UniverseGenerator.js';
 import { SeededRNG } from '../core/SeededRNG.js';
 import { StarMap } from './StarMap.js';
+import { RoutePlanner } from './RoutePlanner.js';
 
 export class Game {
   constructor() {
@@ -30,6 +31,23 @@ export class Game {
     this.selectedShipForSell = null;
     this.selectedPlanetForRoute = null;
     this.starMap = null;
+    this.routePlanner = null;
+
+    this.actionHandlers = {
+      'create-route': () => this._handleCreateRoute(),
+      'end-round': () => this._advanceToNextPhaseOrEnd(),
+      'goto-phase': (el) => this._handleGotoPhase(el),
+      'sell-selected-ship': () => this._sellSelectedShip(),
+      'sell-ship': (el) => this._handleSellShip(el),
+      'cancel-route': (el) => this._handleCancelRoute(el),
+      'confirm-phase2': () => this._switchPhase(3),
+      'end-phase3': () => this._endRound(),
+      'save-game': () => this._saveGame(),
+      'load-game': () => this._openLoadModal(),
+      'retire': () => this._retire(),
+      'interact-npc': (el) => this._handleInteractNpc(el),
+      'seduce-npc': (el) => this._handleSeduceNpc(el),
+    };
   }
 
   async init() {
@@ -53,8 +71,21 @@ export class Game {
 
     this.state.unlockedFeatures = ['embezzlement_slider'];
 
+    // FIX (Review): RoutePlanner + StarMap VOR Event-Delegation erzeugen
+    const canvas = document.getElementById('starmap');
+    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
+    this.starMap.setup();
+
+    this.routePlanner = new RoutePlanner(this.config, {
+      calculateProfit: (route) => this.gameLoop.routeManager.calculateProfit(route),
+      planRoute: (from, targetId, targetType, shipIds, emb) => {
+        this.gameLoop.routeManager.planRoute(from, targetId, targetType, shipIds, emb);
+      },
+      showToast: (msg, type) => this._showToast(msg, type)
+    });
+
     this._setupEventDelegation();
-    this._setupStarMap();
+
     await this._setupSaveLoad();
 
     this.renderAll();
@@ -116,60 +147,21 @@ export class Game {
       if (!actionEl) return;
 
       const action = actionEl.dataset.action;
+      const handler = this.actionHandlers[action];
 
-      if (action === 'create-route') {
-        this._handleCreateRoute();
-      } else if (action === 'end-round') {
-        this._advanceToNextPhaseOrEnd();
-      } else if (action === 'goto-phase') {
-        const targetPhase = parseInt(actionEl.dataset.phase);
-        if (this._isValidPhaseTransition(targetPhase)) {
-          this._switchPhase(targetPhase);
-        } else {
-          this._showToast('Phase-Wechsel nur über die normalen Buttons möglich.', 'warning');
-        }
-      } else if (action === 'sell-selected-ship') {
-        this._sellSelectedShip();
-      } else if (action === 'sell-ship') {
-        const shipId = actionEl.dataset.shipId;
-        this.selectedShipForSell = shipId;
-        this._sellSelectedShip();
-      } else if (action === 'cancel-route') {
-        const routeId = actionEl.dataset.routeId;
-        if (routeId) {
-          this._cancelRoute(routeId);
-        } else {
-          const shipId = actionEl.dataset.shipId;
-          this._cancelRouteForShip(shipId);
-        }
-      } else if (action === 'confirm-phase2') {
-        this._switchPhase(3);
-      } else if (action === 'end-phase3') {
-        this._endRound();
-      } else if (action === 'save-game') {
-        this._saveGame();
-      } else if (action === 'load-game') {
-        this._openLoadModal();
-      } else if (action === 'retire') {
-        this._retire();
-      } else if (action === 'interact-npc') {
-        const npcId = actionEl.dataset.npcId;
-        const type = actionEl.dataset.interactType;
-        this._interactWithNPC(npcId, type);
-      } else if (action === 'seduce-npc') {
-        const npcId = actionEl.dataset.npcId;
-        this._interactWithNPC(npcId, 'seduce');
+      if (handler) {
+        handler(actionEl);
       }
     });
 
     const embSel = document.getElementById('embezzlement');
-    if (embSel) embSel.addEventListener('change', () => this._updateRoutePreview());
+    if (embSel) embSel.addEventListener('change', () => this.routePlanner?.updatePreview());
 
     const targetSel = document.getElementById('route-target');
-    if (targetSel) targetSel.addEventListener('change', () => this._updateRoutePreview());
+    if (targetSel) targetSel.addEventListener('change', () => this.routePlanner?.updatePreview());
 
     const fromSel = document.getElementById('route-from');
-    if (fromSel) fromSel.addEventListener('change', () => this._updateRoutePreview());
+    if (fromSel) fromSel.addEventListener('change', () => this.routePlanner?.updatePreview());
   }
 
   _isValidPhaseTransition(targetPhase) {
@@ -178,38 +170,56 @@ export class Game {
     return false;
   }
 
-  // ============================================================
-  // StarMap-Delegation (Issue #56, Step 1)
-  // Die eigentliche Canvas-Logik lebt jetzt in src/ui/StarMap.js
-  // Game.js bleibt schlank und orchestriert nur noch.
-  // ============================================================
-  _setupStarMap() {
-    const canvas = document.getElementById('starmap');
-    if (!canvas) return;
-
-    this.starMap = new StarMap(canvas, this._onPlanetSelectedFromMap.bind(this));
-    this.starMap.setup();
+  _handleGotoPhase(el) {
+    const targetPhase = parseInt(el.dataset.phase);
+    if (this._isValidPhaseTransition(targetPhase)) {
+      this._switchPhase(targetPhase);
+    } else {
+      this._showToast('Phase-Wechsel nur über die normalen Buttons möglich.', 'warning');
+    }
   }
 
+  _handleSellShip(el) {
+    const shipId = el.dataset.shipId;
+    this.selectedShipForSell = shipId;
+    this._sellSelectedShip();
+  }
+
+  _handleCancelRoute(el) {
+    const routeId = el.dataset.routeId;
+    if (routeId) {
+      this._cancelRoute(routeId);
+    } else {
+      const shipId = el.dataset.shipId;
+      this._cancelRouteForShip(shipId);
+    }
+  }
+
+  _handleInteractNpc(el) {
+    const npcId = el.dataset.npcId;
+    const type = el.dataset.interactType;
+    this._interactWithNPC(npcId, type);
+  }
+
+  _handleSeduceNpc(el) {
+    const npcId = el.dataset.npcId;
+    this._interactWithNPC(npcId, 'seduce');
+  }
+
+  // Callback von StarMap (saubere Delegation)
   _onPlanetSelectedFromMap(planet) {
     this.selectedPlanetForRoute = planet.id;
     const fromSel = document.getElementById('route-from');
     if (fromSel) fromSel.value = planet.id;
 
     this._populateRouteTargetSelect(planet);
-    this._updateRoutePreview();
-    this._renderStarMap(planet.id);
+    this.routePlanner?.updatePreview();
+
+    if (this.starMap && this.state?.universe?.planets) {
+      this.starMap.render(this.state.universe.planets, this.state.tradeRoutes || [], planet.id);
+    }
 
     this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
-  }
-
-  _renderStarMap(highlightPlanetId = null) {
-    if (!this.starMap || !this.state?.universe?.planets) return;
-    this.starMap.render(
-      this.state.universe.planets,
-      this.state.tradeRoutes || [],
-      highlightPlanetId
-    );
   }
 
   _populateRouteTargetSelect(planet) {
@@ -237,180 +247,27 @@ export class Game {
     }
   }
 
-  // Render dynamic ship selection checkboxes for route planner
   _renderRouteShipSelection() {
-    const container = document.getElementById('route-ship-select');
-    if (!container) return;
-
-    container.innerHTML = '';
-
+    if (!this.routePlanner || !this.gameLoop?.routeManager) return;
     const availableShips = this.gameLoop.routeManager.getAvailableShipsForRoute();
-
-    if (availableShips.length === 0) {
-      container.innerHTML = `
-        <div class="ship-select-empty">
-          <span>🚀</span>
-          <span>Keine freien Schiffe verfügbar.<br><small>Schließe laufende Routen ab oder kaufe neue Schiffe.</small></span>
-        </div>`;
-      this._updateSelectedShipsCount(0);
-      return;
-    }
-
-    availableShips.forEach(ship => {
-      const def = this.config.getEntry('ships', ship.configId) || {};
-      const item = document.createElement('div');
-      item.className = 'ship-select-item';
-      item.setAttribute('tabindex', '0');
-      item.setAttribute('role', 'checkbox');
-      item.setAttribute('aria-checked', 'false');
-
-      item.innerHTML = `
-        <input type="checkbox" id="ship-sel-${ship.id}" data-ship-id="${ship.id}">
-        <div class="ship-info">
-          <strong>${def.name || ship.configId}</strong>
-          <div class="ship-stats">
-            Cargo: ${def.cargo_capacity || '?'} | Mil: ${def.military_power || '?'} | Alter: ${ship.age || 0}
-          </div>
-        </div>
-      `;
-
-      item.addEventListener('click', (e) => {
-        if (e.target.tagName !== 'INPUT') {
-          const cb = item.querySelector('input[type="checkbox"]');
-          cb.checked = !cb.checked;
-          item.classList.toggle('checked', cb.checked);
-          item.setAttribute('aria-checked', cb.checked);
-          this._updateRoutePreview();
-          this._updateSelectedShipsCount();
-        }
-      });
-
-      const checkbox = item.querySelector('input[type="checkbox"]');
-      checkbox.addEventListener('change', () => {
-        item.classList.toggle('checked', checkbox.checked);
-        item.setAttribute('aria-checked', checkbox.checked);
-        this._updateRoutePreview();
-        this._updateSelectedShipsCount();
-      });
-
-      // Keyboard-Support (Space/Enter) für beste UX und Accessibility
-      item.addEventListener('keydown', (e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          const cb = item.querySelector('input[type="checkbox"]');
-          cb.checked = !cb.checked;
-          item.classList.toggle('checked', cb.checked);
-          item.setAttribute('aria-checked', cb.checked);
-          this._updateRoutePreview();
-          this._updateSelectedShipsCount();
-        }
-      });
-
-      container.appendChild(item);
-    });
-
-    this._updateSelectedShipsCount();
-  }
-
-  _updateSelectedShipsCount(count = null) {
-    const countEl = document.getElementById('selected-ships-count');
-    if (!countEl) return;
-
-    if (count !== null) {
-      countEl.textContent = count;
-      return;
-    }
-
-    const container = document.getElementById('route-ship-select');
-    if (!container) return;
-
-    const checked = container.querySelectorAll('input[type="checkbox"]:checked').length;
-    countEl.textContent = checked;
-  }
-
-  // Get currently selected ship IDs from the route planner checkboxes
-  _getSelectedShipIdsForRoute() {
-    const container = document.getElementById('route-ship-select');
-    if (!container) return [];
-
-    const checked = container.querySelectorAll('input[type="checkbox"]:checked');
-    return Array.from(checked).map(cb => cb.dataset.shipId);
+    this.routePlanner.renderShipSelection(availableShips);
   }
 
   _updateRoutePreview() {
-    const preview = document.getElementById('route-preview');
-    if (!preview) return;
-
-    const fromSel = document.getElementById('route-from');
-    const targetSel = document.getElementById('route-target');
-    const embSel = document.getElementById('embezzlement');
-
-    if (!fromSel?.value || !targetSel?.value) {
-      preview.innerHTML = 'Wählen Sie Von und Ziel...';
-      return;
-    }
-
-    const [targetId, targetType] = targetSel.value.split('|');
-    const emb = parseInt(embSel.value) || 0;
-
-    // FIXED: No more hardcoded fallback. Only use actually selected ships.
-    const selectedShipIds = this._getSelectedShipIdsForRoute();
-
-    if (selectedShipIds.length === 0) {
-      preview.innerHTML = `
-        <span style="color:#ff9f1c">Bitte mindestens ein Schiff auswählen.</span><br>
-        <span style="font-size:12px; color:#888;">Die Vorschau zeigt den erwarteten Profit basierend auf deinen ausgewählten Schiffen.</span>
-      `;
-      return;
-    }
-
-    const tempRoute = {
-      from: fromSel.value,
-      targetId,
-      targetType,
-      assignedShipIds: selectedShipIds,
-      activeRounds: 2,
-      embezzlementPercent: emb
-    };
-
-    try {
-      const proj = this.gameLoop.routeManager.calculateProfit(tempRoute);
-      const shipCount = selectedShipIds.length;
-      preview.innerHTML = `
-        <strong>${shipCount} Schiff(e) ausgewählt</strong><br>
-        Erwarteter Firmen-Profit: <span style="color:#00d68f">${proj.companyProfit.toLocaleString()} Cr</span><br>
-        Persönlicher Gewinn (${emb}%): <span style="color:#ff9f1c">${proj.personalProfit.toLocaleString()} Cr</span><br>
-        Audit-Risiko ↑: <span style="color:#ff3b5c">+${proj.auditRiskIncrease}</span> &nbsp; Erfolgschance: ${(proj.successChance * 100).toFixed(0)}%
-      `;
-    } catch (e) {
-      preview.innerHTML = 'Vorschau nicht verfügbar.';
-    }
+    this.routePlanner?.updatePreview();
   }
 
   _handleCreateRoute() {
-    const from = document.getElementById('route-from').value;
-    const targetVal = document.getElementById('route-target').value;
-    const emb = parseInt(document.getElementById('embezzlement').value) || 0;
+    if (!this.routePlanner) return;
 
-    if (!from || !targetVal) {
-      this._showToast('Bitte Von und Ziel auswählen.', 'warning');
-      return;
-    }
+    const result = this.routePlanner.attemptCreateRoute();
+    if (!result.success) return;
 
-    const [targetId, targetType] = targetVal.split('|');
-
-    // FIXED: Strictly require user-selected ships. No more hardcoded fallback.
-    const shipIds = this._getSelectedShipIdsForRoute();
-
-    if (shipIds.length === 0) {
-      this._showToast('Bitte mindestens ein Schiff für die Route auswählen!', 'warning');
-      return;
-    }
+    const { from, targetId, targetType, shipIds, emb } = result.data;
 
     try {
       this.gameLoop.routeManager.planRoute(from, targetId, targetType, shipIds, emb);
       this._showToast(`Route mit ${shipIds.length} Schiff(en) geplant. Gute Entscheidung – oder auch nicht.`, 'success');
-      
       this.renderAll();
       this._updateHUD();
     } catch (e) {
@@ -422,9 +279,13 @@ export class Game {
     this._renderHangar();
     this._renderNPCs();
     this._populatePlanetSelects();
-    this._renderActiveRoutes();           // Issue #33 - Aktive Routen Übersicht
+    this._renderActiveRoutes();
     this._renderRouteShipSelection();
-    this._renderStarMap();
+
+    if (this.starMap && this.state?.universe?.planets) {
+      this.starMap.render(this.state.universe.planets, this.state.tradeRoutes || []);
+    }
+
     this._updateHUD();
     if (this.currentPhase === 2) this._renderPhase2();
     if (this.currentPhase === 3) this._renderPhase3();
@@ -440,10 +301,6 @@ export class Game {
       const isOnRoute = !!ship.currentRouteId;
       const el = document.createElement('div');
       el.className = 'ship-card';
-
-      // Hinweis: Kein role="button" mehr auf dem Container (vermeidet nested interactive elements mit den Kind-Buttons).
-      // Die <button data-action="sell-ship"> / "cancel-route"> bleiben die primären, barrierefreien interaktiven Elemente.
-      // Visuelle Selektion per Klick bleibt als Komfort-Funktion erhalten.
 
       let actionButton = '';
       if (isOnRoute) {
@@ -481,7 +338,6 @@ export class Game {
       el.className = 'npc-card';
       const isRival = npc.ambition > 70 && npc.loyalty < 45;
 
-      // Accessibility (Issue #43): role + aria-label für Screenreader-Unterstützung (bleibt erhalten)
       el.setAttribute('role', 'group');
       el.setAttribute('aria-label', `NPC ${npc.name}. Loyalität: ${npc.loyalty}%. Ambition: ${npc.ambition}%. ${isRival ? 'Rivale – erhöhtes Risiko bei Interaktionen.' : 'Vertrauenswürdiger Kontakt.'}`);
 
@@ -496,24 +352,6 @@ export class Game {
       `;
       container.appendChild(el);
     });
-  }
-
-  _populatePlanetSelects() {
-    const fromSel = document.getElementById('route-from');
-    const planets = this.state.universe?.planets;
-    if (!fromSel || !planets) return;
-
-    fromSel.innerHTML = '';
-    planets.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = p.id;
-      opt.textContent = p.name;
-      fromSel.appendChild(opt);
-    });
-
-    if (planets.length > 0) {
-      this._populateRouteTargetSelect(planets[0]);
-    }
   }
 
   _updateHUD() {
@@ -574,7 +412,7 @@ export class Game {
   _switchPhase(phase) {
     this.currentPhase = phase;
     document.querySelectorAll('#phase1-view, #phase2-view, #phase3-view').forEach(el => el.classList.add('hidden'));
-    
+
     if (phase === 1) {
       document.getElementById('phase1-view').classList.remove('hidden');
       this.gameLoop.startPhase1();
@@ -624,7 +462,7 @@ export class Game {
       card.className = 'card';
       card.style.marginBottom = '12px';
       card.innerHTML = `<h4>${ev.title}</h4><p style="font-style:italic;">${ev.flavorText}</p>`;
-      
+
       const optsDiv = document.createElement('div');
       (ev.options || []).forEach(opt => {
         const btn = document.createElement('button');
@@ -645,7 +483,7 @@ export class Game {
     try {
       const result = this.gameLoop.eventEngine.executeEvent(eventId, optionId);
       this._showToast(result.description, result.isGameOver ? 'error' : 'info', 6000);
-      
+
       if (result.isGameOver) {
         setTimeout(() => this._showGameOver(result.gameOverType), 1200);
       }
@@ -661,7 +499,7 @@ export class Game {
     try {
       const res = this.gameLoop.npcManager.interactWithNPC(npcId, type);
       this._showToast(res.message, res.success ? 'success' : 'warning', 5500);
-      
+
       if (res.gameOverRisk) {
         setTimeout(() => this._showGameOver('personal_scandal'), 1500);
       }
@@ -711,17 +549,10 @@ export class Game {
     }
   }
 
-  // ============================================================
-  // Issue #33: Zentrale Übersicht aktiver Handelsrouten
-  // Kompakte, sofort verständliche Liste mit relevanten Infos
-  // Wiederverwendet bestehende Klassen & Event-Delegation
-  // + Accessibility-Verbesserung (role + aria-label) analog zu Issue #43
-  // ============================================================
   _renderActiveRoutes() {
     const container = document.getElementById('active-routes-list');
     if (!container) return;
 
-    // Accessibility: aria-live für dynamische Updates von activeRounds / lastProfit
     container.setAttribute('aria-live', 'polite');
     container.setAttribute('aria-atomic', 'true');
     container.innerHTML = '';
@@ -763,7 +594,6 @@ export class Game {
       el.className = 'ship-card';
       el.style.marginBottom = '8px';
 
-      // Accessibility (konsistent mit Issue #43 für Hangar/NPC-Cards)
       el.setAttribute('role', 'group');
       const fromName = fromPlanet?.name || route.from;
       el.setAttribute('aria-label', `Aktive Route von ${fromName} nach ${targetName}. ${ships.length} Schiffe. Aktive Runden: ${route.activeRounds || 0}. Letzter Profit: ${(route.lastProfit || 0).toLocaleString()} Cr.`);
@@ -787,7 +617,6 @@ export class Game {
         </div>
       `;
 
-      // Accessibility für den Cancel-Button
       const cancelBtn = el.querySelector('button[data-action="cancel-route"]');
       if (cancelBtn) {
         cancelBtn.setAttribute('aria-label', `Route ${route.id} abbrechen`);
@@ -845,7 +674,7 @@ export class Game {
     this._showToast('Spielstand gespeichert.', 'success');
   }
 
-    async _setupSaveLoad() {
+  async _setupSaveLoad() {
     await this.saveManager.init();
     console.log('%c[ACME] Save/Load ready (IndexedDB initialized)', 'color:#00d68f');
   }
@@ -874,7 +703,7 @@ export class Game {
         const item = document.createElement('div');
         item.className = 'save-item';
         const dateStr = new Date(save.date).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-        
+
         item.innerHTML = `
           <div style="flex:1; min-width:0;">
             <strong>${save.name}</strong><br>
@@ -885,7 +714,7 @@ export class Game {
             <button class="secondary load-save-btn" style="font-size:12px; padding:6px 14px;">Laden</button>
           </div>
         `;
-        
+
         const loadBtn = item.querySelector('.load-save-btn');
         loadBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
@@ -912,12 +741,12 @@ export class Game {
             this._showToast('Fehler beim Löschen: ' + err.message, 'error');
           }
         };
-        
+
         item.onclick = async () => {
           modal.classList.remove('active');
           await this._loadGame(save.name);
         };
-        
+
         listContainer.appendChild(item);
       });
     } catch (e) {
