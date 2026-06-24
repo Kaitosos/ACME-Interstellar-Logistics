@@ -492,7 +492,7 @@
       <h2 id="event-title"></h2>
       <p id="event-flavor" style="font-style:italic; color:#a8b0c0;"></p>
       <div id="event-options"></div>
-      <button class="secondary" onclick="document.getElementById('event-modal').classList.remove('active')">Abbrechen</button>
+      <button class="secondary" onclick="window.game && window.game._closeModal(document.getElementById('event-modal'))">Abbrechen</button>
     </div>
   </div>
 
@@ -502,7 +502,7 @@
       <div id="training-content" style="white-space:pre-line; line-height:1.6;"></div>
       <div style="margin-top:16px; text-align:right;">
         <button id="training-next">Weiter</button>
-        <button class="secondary" onclick="document.getElementById('training-modal').classList.remove('active')">Später lesen</button>
+        <button class="secondary" onclick="window.game && window.game._closeModal(document.getElementById('training-modal'))">Später lesen</button>
       </div>
     </div>
   </div>
@@ -513,7 +513,7 @@
       <h2 id="load-modal-title">Spielstand laden</h2>
       <div id="load-list" style="max-height: 400px; overflow-y: auto; margin: 16px 0;"></div>
       <div style="text-align: right;">
-        <button class="secondary" onclick="document.getElementById('load-modal').classList.remove('active')">Abbrechen</button>
+        <button class="secondary" onclick="window.game && window.game._closeModal(document.getElementById('load-modal'))">Abbrechen</button>
       </div>
     </div>
   </div>

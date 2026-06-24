@@ -33,6 +33,9 @@ export class Game {
     this.starMap = null;
     this.routePlanner = null;
 
+    this._lastFocusedElement = null; // Accessibility (Issue #53): Fokus-Element merken für Restore nach Modal-Schließung
+    this._modalFocusTrapSetup = false; // Guard gegen mehrfache Listener-Registrierung
+
     this.actionHandlers = {
       'create-route': () => this._handleCreateRoute(),
       'end-round': () => this._advanceToNextPhaseOrEnd(),
@@ -85,6 +88,8 @@ export class Game {
     });
 
     this._setupEventDelegation();
+
+    this._setupModalFocusTrap(); // Accessibility (Issue #53): Zentrale Focus-Trap + Escape + Restore für alle Modals
 
     await this._setupSaveLoad();
 
@@ -489,7 +494,8 @@ export class Game {
       }
       this.renderAll();
       this._updateHUD();
-      document.getElementById('event-modal').classList.remove('active');
+      const eventModal = document.getElementById('event-modal');
+      if (eventModal) this._closeModal(eventModal);
     } catch (e) {
       this._showToast('Fehler bei Event-Entscheidung: ' + e.message, 'error');
     }
@@ -718,7 +724,7 @@ export class Game {
         const loadBtn = item.querySelector('.load-save-btn');
         loadBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
-          modal.classList.remove('active');
+          this._closeModal(modal);
           await this._loadGame(save.name);
         };
 
@@ -743,7 +749,7 @@ export class Game {
         };
 
         item.onclick = async () => {
-          modal.classList.remove('active');
+          this._closeModal(modal);
           await this._loadGame(save.name);
         };
 
@@ -754,7 +760,14 @@ export class Game {
       listContainer.innerHTML = `<p style="color:#ff3b5c; padding:12px;">Fehler beim Abrufen der Spielstände: ${e.message}</p>`;
     }
 
+    // Accessibility (Issue #53): Fokus vor dem Öffnen merken für späteren Restore
+    this._lastFocusedElement = document.activeElement;
+
     modal.classList.add('active');
+
+    // Accessibility (Issue #53): Automatischer Fokus auf das erste fokussierbare Element
+    const firstFocusableLoad = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (firstFocusableLoad) firstFocusableLoad.focus();
   }
 
   async _loadGame(saveName) {
@@ -861,7 +874,7 @@ export class Game {
     const showPage = () => {
       const page = mod.pages?.[pageIndex];
       if (!page) {
-        modal.classList.remove('active');
+        this._closeModal(modal);
         return;
       }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
@@ -871,7 +884,7 @@ export class Game {
     nextBtn.onclick = () => {
       pageIndex++;
       if (pageIndex >= mod.pages.length) {
-        modal.classList.remove('active');
+        this._closeModal(modal);
         return;
       }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
@@ -879,6 +892,88 @@ export class Game {
     };
 
     showPage();
+
+    // Accessibility (Issue #53): Fokus vor dem Öffnen merken
+    this._lastFocusedElement = document.activeElement;
+
     modal.classList.add('active');
+
+    // Accessibility (Issue #53): Automatischer Fokus auf erstes fokussierbares Element
+    const firstFocusableTraining = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (firstFocusableTraining) firstFocusableTraining.focus();
+  }
+
+  /**
+   * Accessibility (Issue #53): Zentrale Methode zum Schließen von Modals mit Fokus-Restore.
+   * Wird von allen Close-Pfaden (Escape, Buttons, Klicks) verwendet.
+   */
+  _closeModal(modal) {
+    if (!modal) return;
+    modal.classList.remove('active');
+
+    if (this._lastFocusedElement && document.body.contains(this._lastFocusedElement)) {
+      this._lastFocusedElement.focus();
+    }
+    this._lastFocusedElement = null;
+  }
+
+  /**
+   * Accessibility (Issue #53): Zentrale Focus-Trap + Escape-Handling + Focus-Restore
+   * für alle Modals (Event-Modal, Training-Modal, Load-Modal).
+   *
+   * Design-Entscheidungen:
+   * - Globaler keydown-Listener mit Guard (einmalig) → keine Duplikate bei mehrfachem init()
+   * - Tab-Trap scoped auf das aktive Modal
+   * - Escape + alle anderen Close-Pfade nutzen _closeModal() für konsistenten Restore
+   * - Fallback-Capture im Escape-Handler für Event-Modal (falls Open-Logik außerhalb von Game.js liegt)
+   * - Auto-Fokus beim Öffnen + konsistente focusable-Selectoren
+   */
+  _setupModalFocusTrap() {
+    if (this._modalFocusTrapSetup) return;
+    this._modalFocusTrapSetup = true;
+
+    document.addEventListener('keydown', (e) => {
+      const activeModal = document.querySelector(
+        '#event-modal.active, #training-modal.active, #load-modal.active, [role="dialog"].active'
+      );
+      if (!activeModal) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+
+        // Fallback: Falls _lastFocusedElement noch nicht gesetzt wurde (z. B. Event-Modal),
+        // den aktuellen Fokus als Restore-Ziel verwenden
+        if (!this._lastFocusedElement) {
+          this._lastFocusedElement = document.activeElement;
+        }
+
+        this._closeModal(activeModal);
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusableSelector =
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        const focusables = Array.from(activeModal.querySelectorAll(focusableSelector))
+          .filter(el => el.offsetParent !== null);
+
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    });
   }
 }
