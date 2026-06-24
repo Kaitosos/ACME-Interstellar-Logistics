@@ -34,6 +34,7 @@ export class Game {
     this.routePlanner = null;
 
     this._lastFocusedElement = null; // Accessibility (Issue #53): Fokus-Element merken für Restore nach Modal-Schließung
+    this._modalFocusTrapSetup = false; // Guard gegen mehrfache Listener-Registrierung
 
     this.actionHandlers = {
       'create-route': () => this._handleCreateRoute(),
@@ -493,7 +494,8 @@ export class Game {
       }
       this.renderAll();
       this._updateHUD();
-      document.getElementById('event-modal').classList.remove('active');
+      const eventModal = document.getElementById('event-modal');
+      if (eventModal) this._closeModal(eventModal);
     } catch (e) {
       this._showToast('Fehler bei Event-Entscheidung: ' + e.message, 'error');
     }
@@ -722,7 +724,7 @@ export class Game {
         const loadBtn = item.querySelector('.load-save-btn');
         loadBtn.onclick = async (e) => {
           e.stopImmediatePropagation();
-          modal.classList.remove('active');
+          this._closeModal(modal);
           await this._loadGame(save.name);
         };
 
@@ -747,7 +749,7 @@ export class Game {
         };
 
         item.onclick = async () => {
-          modal.classList.remove('active');
+          this._closeModal(modal);
           await this._loadGame(save.name);
         };
 
@@ -763,7 +765,7 @@ export class Game {
 
     modal.classList.add('active');
 
-    // Accessibility (Issue #53): Automatischer Fokus auf das erste fokussierbare Element (bessere Tastatur-/Screenreader-Erfahrung)
+    // Accessibility (Issue #53): Automatischer Fokus auf das erste fokussierbare Element
     const firstFocusableLoad = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
     if (firstFocusableLoad) firstFocusableLoad.focus();
   }
@@ -872,7 +874,7 @@ export class Game {
     const showPage = () => {
       const page = mod.pages?.[pageIndex];
       if (!page) {
-        modal.classList.remove('active');
+        this._closeModal(modal);
         return;
       }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
@@ -882,7 +884,7 @@ export class Game {
     nextBtn.onclick = () => {
       pageIndex++;
       if (pageIndex >= mod.pages.length) {
-        modal.classList.remove('active');
+        this._closeModal(modal);
         return;
       }
       contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
@@ -897,8 +899,22 @@ export class Game {
     modal.classList.add('active');
 
     // Accessibility (Issue #53): Automatischer Fokus auf erstes fokussierbares Element
-    const firstFocusableTraining = modal.querySelector('button, input, [tabindex]:not([tabindex="-1"])');
+    const firstFocusableTraining = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
     if (firstFocusableTraining) firstFocusableTraining.focus();
+  }
+
+  /**
+   * Accessibility (Issue #53): Zentrale Methode zum Schließen von Modals mit Fokus-Restore.
+   * Wird von allen Close-Pfaden (Escape, Buttons, Klicks) verwendet.
+   */
+  _closeModal(modal) {
+    if (!modal) return;
+    modal.classList.remove('active');
+
+    if (this._lastFocusedElement && document.body.contains(this._lastFocusedElement)) {
+      this._lastFocusedElement.focus();
+    }
+    this._lastFocusedElement = null;
   }
 
   /**
@@ -906,16 +922,17 @@ export class Game {
    * für alle Modals (Event-Modal, Training-Modal, Load-Modal).
    *
    * Design-Entscheidungen:
-   * - Globaler keydown-Listener (einmalig eingerichtet) → deckt alle aktuellen + zukünftigen Modals ab
-   * - Tab-Trap scoped auf das aktive Modal (verhindert Fokus-Leak in den Hintergrund)
-   * - Escape schließt zuverlässig + stellt Fokus auf das auslösende Element zurück
-   * - Auto-Fokus beim Öffnen für sofortige Bedienbarkeit (Tastatur + Screenreader)
-   * - Keine Änderung am visuellen Design oder bestehenden Maus-Flows
-   * - Bleibt im bestehenden Codestil (kurze private Methoden, descriptive Namen, erklärende Kommentare)
+   * - Globaler keydown-Listener mit Guard (einmalig) → keine Duplikate bei mehrfachem init()
+   * - Tab-Trap scoped auf das aktive Modal
+   * - Escape + alle anderen Close-Pfade nutzen _closeModal() für konsistenten Restore
+   * - Fallback-Capture im Escape-Handler für Event-Modal (falls Open-Logik außerhalb von Game.js liegt)
+   * - Auto-Fokus beim Öffnen + konsistente focusable-Selectoren
    */
   _setupModalFocusTrap() {
+    if (this._modalFocusTrapSetup) return;
+    this._modalFocusTrapSetup = true;
+
     document.addEventListener('keydown', (e) => {
-      // Finde das aktuell sichtbare/aktive Modal (robust für alle drei)
       const activeModal = document.querySelector(
         '#event-modal.active, #training-modal.active, #load-modal.active, [role="dialog"].active'
       );
@@ -923,13 +940,14 @@ export class Game {
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        activeModal.classList.remove('active');
 
-        // Focus-Restore: Zurück zum Element, das das Modal geöffnet hat (falls bekannt)
-        if (this._lastFocusedElement && document.body.contains(this._lastFocusedElement)) {
-          this._lastFocusedElement.focus();
+        // Fallback: Falls _lastFocusedElement noch nicht gesetzt wurde (z. B. Event-Modal),
+        // den aktuellen Fokus als Restore-Ziel verwenden
+        if (!this._lastFocusedElement) {
+          this._lastFocusedElement = document.activeElement;
         }
-        this._lastFocusedElement = null;
+
+        this._closeModal(activeModal);
         return;
       }
 
@@ -937,7 +955,7 @@ export class Game {
         const focusableSelector =
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
         const focusables = Array.from(activeModal.querySelectorAll(focusableSelector))
-          .filter(el => el.offsetParent !== null); // nur sichtbare Elemente
+          .filter(el => el.offsetParent !== null);
 
         if (focusables.length === 0) return;
 
