@@ -33,6 +33,8 @@ export class Game {
     this.starMap = null;
     this.routePlanner = null;
 
+    this._lastFocusedElement = null; // Accessibility (Issue #53): Fokus-Element merken für Restore nach Modal-Schließung
+
     this.actionHandlers = {
       'create-route': () => this._handleCreateRoute(),
       'end-round': () => this._advanceToNextPhaseOrEnd(),
@@ -85,6 +87,8 @@ export class Game {
     });
 
     this._setupEventDelegation();
+
+    this._setupModalFocusTrap(); // Accessibility (Issue #53): Zentrale Focus-Trap + Escape + Restore für alle Modals
 
     await this._setupSaveLoad();
 
@@ -754,7 +758,14 @@ export class Game {
       listContainer.innerHTML = `<p style="color:#ff3b5c; padding:12px;">Fehler beim Abrufen der Spielstände: ${e.message}</p>`;
     }
 
+    // Accessibility (Issue #53): Fokus vor dem Öffnen merken für späteren Restore
+    this._lastFocusedElement = document.activeElement;
+
     modal.classList.add('active');
+
+    // Accessibility (Issue #53): Automatischer Fokus auf das erste fokussierbare Element (bessere Tastatur-/Screenreader-Erfahrung)
+    const firstFocusableLoad = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (firstFocusableLoad) firstFocusableLoad.focus();
   }
 
   async _loadGame(saveName) {
@@ -879,6 +890,72 @@ export class Game {
     };
 
     showPage();
+
+    // Accessibility (Issue #53): Fokus vor dem Öffnen merken
+    this._lastFocusedElement = document.activeElement;
+
     modal.classList.add('active');
+
+    // Accessibility (Issue #53): Automatischer Fokus auf erstes fokussierbares Element
+    const firstFocusableTraining = modal.querySelector('button, input, [tabindex]:not([tabindex="-1"])');
+    if (firstFocusableTraining) firstFocusableTraining.focus();
+  }
+
+  /**
+   * Accessibility (Issue #53): Zentrale Focus-Trap + Escape-Handling + Focus-Restore
+   * für alle Modals (Event-Modal, Training-Modal, Load-Modal).
+   *
+   * Design-Entscheidungen:
+   * - Globaler keydown-Listener (einmalig eingerichtet) → deckt alle aktuellen + zukünftigen Modals ab
+   * - Tab-Trap scoped auf das aktive Modal (verhindert Fokus-Leak in den Hintergrund)
+   * - Escape schließt zuverlässig + stellt Fokus auf das auslösende Element zurück
+   * - Auto-Fokus beim Öffnen für sofortige Bedienbarkeit (Tastatur + Screenreader)
+   * - Keine Änderung am visuellen Design oder bestehenden Maus-Flows
+   * - Bleibt im bestehenden Codestil (kurze private Methoden, descriptive Namen, erklärende Kommentare)
+   */
+  _setupModalFocusTrap() {
+    document.addEventListener('keydown', (e) => {
+      // Finde das aktuell sichtbare/aktive Modal (robust für alle drei)
+      const activeModal = document.querySelector(
+        '#event-modal.active, #training-modal.active, #load-modal.active, [role="dialog"].active'
+      );
+      if (!activeModal) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        activeModal.classList.remove('active');
+
+        // Focus-Restore: Zurück zum Element, das das Modal geöffnet hat (falls bekannt)
+        if (this._lastFocusedElement && document.body.contains(this._lastFocusedElement)) {
+          this._lastFocusedElement.focus();
+        }
+        this._lastFocusedElement = null;
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusableSelector =
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        const focusables = Array.from(activeModal.querySelectorAll(focusableSelector))
+          .filter(el => el.offsetParent !== null); // nur sichtbare Elemente
+
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    });
   }
 }
