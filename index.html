@@ -362,23 +362,21 @@
     }
 
     /* [UI Polish] #42: Subtle transitions for better perceived responsiveness
-     * - Enhances .ship-card, .npc-card, .toast and active routes list (gauge-fill already had transition)
-     * - Minimal change, no new classes, no JS changes
-     * - Professional, smooth feel for dynamic UI updates
-     * - Accessibility: respects prefers-reduced-motion
-     * - Performance: only compositable properties
+     * - Verbessert State-Changes, Hover und visuelles Feedback bei Karten & Toasts
+     * - Add/Remove von Karten bleibt durch innerHTML-Rebuild in Game.js abrupt (dokumentiert)
+     * - Starmap (Canvas) separat zu betrachten (keine DOM-Elemente für Linien)
+     * - Accessibility: prefers-reduced-motion wird respektiert
+     * - Performance: nur compositable Properties (kein 'all')
      */
     @media (prefers-reduced-motion: no-preference) {
-      .ship-card, .npc-card {
-        transition: all 0.25s ease;
+      .ship-card,
+      .npc-card,
+      #active-routes-list > div {
+        transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
       }
 
       .toast {
-        transition: all 0.3s ease;
-      }
-
-      #active-routes-list > div {
-        transition: all 0.25s ease;
+        transition: opacity 0.3s ease, transform 0.3s ease;
       }
     }
   </style>
