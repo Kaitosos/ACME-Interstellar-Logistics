@@ -307,11 +307,21 @@ export class Game {
       const el = document.createElement('div');
       el.className = 'ship-card';
 
+      // Accessibility (Issue #43): role + aria-label für Screenreader
+      // Beschreibt vollständig Name, Status, Stats und verfügbare Aktion
+      const statusText = isOnRoute ? 'Auf aktiver Handelsroute' : 'Im Hangar bereit';
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label',
+        `${def.name || ship.configId}. ${statusText}. ` +
+        `Ladekapazität: ${def.cargo_capacity || 'unbekannt'}. ` +
+        `Militärische Stärke: ${def.military_power || 'unbekannt'}. Alter: ${ship.age || 0} Runden.`
+      );
+
       let actionButton = '';
       if (isOnRoute) {
-        actionButton = `<button data-action="cancel-route" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px; background:#ff9f1c; color:#111;">Route abbrechen</button>`;
+        actionButton = `<button data-action="cancel-route" data-ship-id="${ship.id}" aria-label="Route für Schiff ${def.name || ship.configId} abbrechen" style="float:right; font-size:11px; padding:2px 8px; background:#ff9f1c; color:#111;">Route abbrechen</button>`;
       } else {
-        actionButton = `<button data-action="sell-ship" data-ship-id="${ship.id}" style="float:right; font-size:11px; padding:2px 8px;">Verkaufen</button>`;
+        actionButton = `<button data-action="sell-ship" data-ship-id="${ship.id}" aria-label="Schiff ${def.name || ship.configId} verkaufen" style="float:right; font-size:11px; padding:2px 8px;">Verkaufen</button>`;
       }
 
       el.innerHTML = `
@@ -343,16 +353,20 @@ export class Game {
       el.className = 'npc-card';
       const isRival = npc.ambition > 70 && npc.loyalty < 45;
 
+      // Accessibility (Issue #43): Bereits vorhandene aria-label erweitert + aria-label auf Buttons
       el.setAttribute('role', 'group');
-      el.setAttribute('aria-label', `NPC ${npc.name}. Loyalität: ${npc.loyalty}%. Ambition: ${npc.ambition}%. ${isRival ? 'Rivale – erhöhtes Risiko bei Interaktionen.' : 'Vertrauenswürdiger Kontakt.'}`);
+      el.setAttribute('aria-label',
+        `NPC ${npc.name}. Loyalität: ${npc.loyalty} Prozent. Ambition: ${npc.ambition} Prozent. ` +
+        `${isRival ? 'Rivale – Interaktionen bergen erhöhtes Risiko.' : 'Vertrauenswürdiger Kontakt.'}`
+      );
 
       el.innerHTML = `
         <strong>${npc.name}</strong> ${isRival ? '<span style="color:#ff3b5c; font-size:11px;">(Rivale)</span>' : ''}<br>
         <span style="font-size:12px;">Loyalität: ${npc.loyalty} | Ambition: ${npc.ambition}</span><br>
         <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
-          <button data-action="interact-npc" data-npc-id="${npc.id}" data-interact-type="bribe" style="font-size:11px; padding:3px 8px;">Bestechen</button>
-          <button data-action="interact-npc" data-npc-id="${npc.id}" data-interact-type="sabotage" style="font-size:11px; padding:3px 8px;">Sabotieren</button>
-          ${hasSeduce ? `<button data-action="seduce-npc" data-npc-id="${npc.id}" style="font-size:11px; padding:3px 8px; background:#ff9f1c; color:#111;">Verführen</button>` : ''}
+          <button data-action="interact-npc" data-npc-id="${npc.id}" data-interact-type="bribe" aria-label="${npc.name} bestechen" style="font-size:11px; padding:3px 8px;">Bestechen</button>
+          <button data-action="interact-npc" data-npc-id="${npc.id}" data-interact-type="sabotage" aria-label="${npc.name} sabotieren" style="font-size:11px; padding:3px 8px;">Sabotieren</button>
+          ${hasSeduce ? `<button data-action="seduce-npc" data-npc-id="${npc.id}" aria-label="${npc.name} verführen" style="font-size:11px; padding:3px 8px; background:#ff9f1c; color:#111;">Verführen</button>` : ''}
         </div>
       `;
       container.appendChild(el);
@@ -466,6 +480,11 @@ export class Game {
       const card = document.createElement('div');
       card.className = 'card';
       card.style.marginBottom = '12px';
+
+      // Accessibility (Issue #43): role + aria-label für Event-Karten und Optionen
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', `Ereignis: ${ev.title}`);
+
       card.innerHTML = `<h4>${ev.title}</h4><p style="font-style:italic;">${ev.flavorText}</p>`;
 
       const optsDiv = document.createElement('div');
@@ -475,6 +494,7 @@ export class Game {
         btn.style.display = 'block';
         btn.style.width = '100%';
         btn.style.margin = '4px 0';
+        btn.setAttribute('aria-label', `Option wählen: ${opt.label} für Ereignis ${ev.title}`);
         btn.textContent = `${opt.label} — ${opt.description?.substring(0,80) || ''}...`;
         btn.onclick = () => this._chooseEventOption(ev.id, opt.id);
         optsDiv.appendChild(btn);
@@ -538,7 +558,7 @@ export class Game {
 
   _cancelRouteForShip(shipId) {
     const ship = this.state.ownedShips.find(s => s.id === shipId);
-    if (!ship || !ship.currentRouteId) {
+    if (!ship || ship.currentRouteId) {
       this._showToast('Kein Schiff auf Route gefunden.', 'warning');
       return;
     }
