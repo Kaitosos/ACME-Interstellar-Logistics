@@ -360,6 +360,27 @@
         border-radius: 3px;
       }
     }
+
+    /* [UI Polish] #42: Subtle transitions for better perceived responsiveness
+     * - Enhances .ship-card, .npc-card, .toast and active routes list (gauge-fill already had transition)
+     * - Minimal change, no new classes, no JS changes
+     * - Professional, smooth feel for dynamic UI updates
+     * - Accessibility: respects prefers-reduced-motion
+     * - Performance: only compositable properties
+     */
+    @media (prefers-reduced-motion: no-preference) {
+      .ship-card, .npc-card {
+        transition: all 0.25s ease;
+      }
+
+      .toast {
+        transition: all 0.3s ease;
+      }
+
+      #active-routes-list > div {
+        transition: all 0.25s ease;
+      }
+    }
   </style>
 </head>
 <body>
