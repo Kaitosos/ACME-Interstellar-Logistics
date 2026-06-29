@@ -108,16 +108,18 @@ export async function runTests() {
 
 /**
  * Optionaler Performance-Benchmark für checkTriggers() – Issue #67.
- * Wird nur ausgeführt bei RUN_BENCHMARK=true (z.B. `RUN_BENCHMARK=true node tests/event-engine.test.js`).
+ * Wird nur ausgeführt bei RUN_BENCHMARK=true.
+ * Verwendet jetzt einen festen Seed für perfekte Reproduzierbarkeit der diversen Events.
  */
 function runPerformanceBenchmark() {
   console.log('\n=== EventEngine Performance Benchmark (Issue #67) ===');
 
   const sizes = [10000, 30000, 50000];
   const results = [];
+  const BENCHMARK_SEED = 424242; // Fester Seed für reproduzierbare, diverse Events
 
   for (const size of sizes) {
-    const mockEvents = generateMockEvents(size);
+    const mockEvents = generateMockEvents(size, { seed: BENCHMARK_SEED });
 
     const mockState = {
       tradeRoutes: [{ from: 'p1', targetId: 'p2' }, { from: 'p3', targetId: 'p4' }],
