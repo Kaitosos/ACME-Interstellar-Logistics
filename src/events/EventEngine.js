@@ -20,12 +20,31 @@ export class EventEngine {
   }
 
   checkTriggers() {
-    const eventsCfg = this.config.get('events');
-    const allEvents = eventsCfg?.entries || [];
+    // Nutze die Registry (aus Issue #69/3) statt wiederholtem Config-Zugriff
+    const allEvents = this.eventRegistry.getAll();
     const active = [];
 
+    // Einfache index-basierte Vorfilterung (Issue #70 Phase 1):
+    // Events mit planet_id-Bedingung nur prüfen, wenn eine Handelsroute zu diesem
+    // Planeten existiert. Reduziert _conditionsMet-Aufrufe massiv bei vielen
+    // planetenspezifischen Events – ohne Logik zu verändern.
+    const relevantPlanetIds = new Set();
+    if (this.state.tradeRoutes?.length) {
+      for (const route of this.state.tradeRoutes) {
+        if (route.from) relevantPlanetIds.add(route.from);
+        if (route.targetId) relevantPlanetIds.add(route.targetId);
+      }
+    }
+
     for (const ev of allEvents) {
-      if (this._conditionsMet(ev.trigger_conditions)) {
+      const conds = ev.trigger_conditions || {};
+
+      // Vorfilter: planet_id-Event für nicht verbundenen Planeten → sofort skip
+      if (conds.planet_id && !relevantPlanetIds.has(conds.planet_id)) {
+        continue;
+      }
+
+      if (this._conditionsMet(conds)) {
         active.push({
           id: ev.id,
           title: ev.title,
