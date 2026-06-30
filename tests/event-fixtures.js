@@ -78,7 +78,7 @@ function generateOptions(rng, factionId) {
         risk_roll: {
           success_chance: 0.4 + rng() * 0.45,
           success_effects: { company_reputation: 12 + Math.floor(rng() * 15), player_wealth: 15000 + Math.floor(rng() * 35000), flavor: 'Der Deal verlief besser als erwartet.' },
-          failure_effects: { flavor: 'Die Situation eskaliert dramatisch.', game_over_chance: 0.15 + rng() * 0.25, game_over_type: rng() < 0.5 ? 'scandal' : 'priso n' }
+          failure_effects: { flavor: 'Die Situation eskaliert dramatisch.', game_over_chance: 0.15 + rng() * 0.25, game_over_type: rng() < 0.5 ? 'scandal' : 'prison' }
         }
       });
     } else if (template === 'decline') {
