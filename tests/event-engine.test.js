@@ -1,16 +1,18 @@
 // EventEngine Unit Tests
 // Split from test_core.js during #57 cleanup
 // Performance Benchmarks (optional) added for Issue #67 (Phase 0 Scalability Roadmap)
+// EventRegistry Tests added as follow-up to Issue #69
 
 import assert from 'node:assert/strict';
 import { EventEngine } from '../src/events/EventEngine.js';
+import { EventRegistry } from '../src/events/EventRegistry.js';
 import { createTestRunner } from './test-helpers.js';
 import { generateMockEvents } from './event-fixtures.js';
 
 export async function runTests() {
   const t = createTestRunner('EventEngine');
 
-  console.log('\n=== EventEngine Unit Tests (Issue #37) ===');
+  console.log('\n=== EventEngine Unit Tests (Issue #37 + #69) ===');
 
   function createMockEventEngine(overrides = {}) {
     const mockState = {
@@ -96,6 +98,45 @@ export async function runTests() {
     let threw = false;
     try { engine.executeEvent('does_not_exist', 'x'); } catch { threw = true; }
     assert.ok(threw);
+  });
+
+  // === EventRegistry Tests (Follow-up zu Issue #69 Review) ===
+
+  t.test('EventRegistry – loadEvents + getById (O(1) Lookup)', () => {
+    const reg = new EventRegistry();
+    const events = [
+      { id: 'ev_1', title: 'Event 1', options: [] },
+      { id: 'ev_2', title: 'Event 2', options: [{ id: 'opt_a' }] }
+    ];
+    reg.loadEvents(events);
+
+    assert.strictEqual(reg.getById('ev_1').title, 'Event 1');
+    assert.strictEqual(reg.getById('ev_2').options[0].id, 'opt_a');
+  });
+
+  t.test('EventRegistry – getById bei unbekannter ID → undefined', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([{ id: 'ev_only' }]);
+    assert.strictEqual(reg.getById('nicht_vorhanden'), undefined);
+  });
+
+  t.test('EventRegistry – loadEvents ignoriert Einträge ohne id', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([
+      { id: 'valid' },
+      { title: 'fehlt id' },
+      null,
+      { id: 'valid2' }
+    ]);
+    assert.strictEqual(reg.getAll().length, 2);
+  });
+
+  t.test('EventEngine Constructor – Registry wird korrekt befüllt (Integration)', () => {
+    const { engine } = createMockEventEngine();
+    // Wenn die Registry im Constructor nicht befüllt worden wäre,
+    // würde executeEvent mit einer gültigen ID "Event not found" werfen.
+    const result = engine.executeEvent('ev_trade_opportunity', 'opt_decline');
+    assert.ok(result.description.includes('Entscheidung getroffen'));
   });
 
   // Optionaler Performance-Benchmark (Issue #67) – nur ausführen wenn explizit gewünscht
