@@ -1,6 +1,8 @@
 /**
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
  */
+import { EventRegistry } from './EventRegistry.js';
+
 export class EventEngine {
   constructor(state, config, rng, eventBus) {
     this.state = state;
@@ -8,6 +10,13 @@ export class EventEngine {
     this.rng = rng;
     this.eventBus = eventBus;
     this.delayedEffects = [];
+
+    // EventRegistry für O(1)-Lookup in executeEvent (Skalierbarkeit Issue #69)
+    this.eventRegistry = new EventRegistry();
+    const eventsCfg = this.config.get('events');
+    if (eventsCfg?.entries) {
+      this.eventRegistry.loadEvents(eventsCfg.entries);
+    }
   }
 
   checkTriggers() {
@@ -54,7 +63,7 @@ export class EventEngine {
   }
 
   executeEvent(eventId, optionId) {
-    const ev = this.config.get('events').entries.find(e => e.id === eventId);
+    const ev = this.eventRegistry.getById(eventId);
     if (!ev) throw new Error('Event not found');
 
     const opt = ev.options.find(o => o.id === optionId);
