@@ -43,7 +43,6 @@ export async function runTests() {
     const eventsA = generateMockEvents(5, { seed: 111 });
     const eventsB = generateMockEvents(5, { seed: 222 });
 
-    // Mindestens eines der Events sollte unterschiedlich sein
     const areDifferent = JSON.stringify(eventsA) !== JSON.stringify(eventsB);
     assert.ok(areDifferent, 'Events mit unterschiedlichen Seeds sollten sich unterscheiden');
   });
@@ -59,7 +58,6 @@ export async function runTests() {
       assert.ok(event.trigger_conditions && typeof event.trigger_conditions.planet_id === 'string');
       assert.ok(Array.isArray(event.options) && event.options.length >= 2);
 
-      // Jede Option sollte eine id haben
       for (const opt of event.options) {
         assert.ok(opt.id && typeof opt.id === 'string');
       }
@@ -71,7 +69,21 @@ export async function runTests() {
     const hasRiskRoll = events.some(e =>
       e.options.some(opt => opt.risk_roll && typeof opt.risk_roll.success_chance === 'number')
     );
-    assert.ok(hasRiskRoll, 'Es sollte mindestens ein Event mit risk_roll existieren');
+    assert.ok(hasRiskRoll);
+  });
+
+  t.test('game_over_type ist immer "scandal" oder "prison"', () => {
+    const events = generateMockEvents(50, { seed: 555 });
+    const validTypes = new Set(['scandal', 'prison']);
+
+    for (const event of events) {
+      for (const opt of event.options) {
+        if (opt.risk_roll && opt.risk_roll.failure_effects) {
+          const type = opt.risk_roll.failure_effects.game_over_type;
+          assert.ok(validTypes.has(type), `Ungültiger game_over_type: ${type}`);
+        }
+      }
+    }
   });
 
   t.test('Verschiedene Condition-Typen werden erzeugt', () => {
@@ -80,10 +92,12 @@ export async function runTests() {
     const hasCorruption = events.some(e => 'corruption_score_min' in e.trigger_conditions);
     const hasStory = events.some(e => 'story_tag_exists' in e.trigger_conditions);
     const hasBlackmarket = events.some(e => 'blackmarket_deals_with_faction_min' in e.trigger_conditions);
+    const hasAudit = events.some(e => 'audit_risk_min' in e.trigger_conditions);
 
-    assert.ok(hasCorruption, 'Es sollte Events mit corruption_score_min geben');
-    assert.ok(hasStory, 'Es sollte Events mit story_tag_exists geben');
-    assert.ok(hasBlackmarket, 'Es sollte Events mit blackmarket_deals_with_faction_min geben');
+    assert.ok(hasCorruption);
+    assert.ok(hasStory);
+    assert.ok(hasBlackmarket);
+    assert.ok(hasAudit);
   });
 
   t.test('Performance: generateMockEvents(50000) läuft in akzeptabler Zeit', () => {
@@ -92,7 +106,6 @@ export async function runTests() {
     const duration = performance.now() - start;
 
     assert.strictEqual(events.length, 50000);
-    // Sollte deutlich unter 1 Sekunde liegen auf moderner Hardware
     assert.ok(duration < 1500, `Generierung von 50.000 Events dauerte ${duration.toFixed(1)}ms (zu langsam)`);
   });
 
