@@ -60,10 +60,6 @@ export class EventEngine {
   }
 
   _conditionsMet(conds = {}) {
-    if (conds.planet_id) {
-      const hasRoute = this.state.tradeRoutes.some(r => r.from === conds.planet_id || r.targetId === conds.planet_id);
-      if (!hasRoute) return false;
-    }
     if (conds.blackmarket_deals_with_faction_min) {
       const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
       const deals = this.state.blackmarketMetrics.dealsPerFaction[faction_id] || 0;
