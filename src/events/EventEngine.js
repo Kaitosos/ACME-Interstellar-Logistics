@@ -44,27 +44,38 @@ export class EventEngine {
         continue;
       }
 
-      // Erweiterte Vorfilterung (Issue #77 X3) – faction + story_tag
-      // Diese early-continue sind extrem günstig und reduzieren die Anzahl
-      // der _conditionsMet()-Aufrufe signifikant bei 30k–100k Events.
+      // === Günstige Early-Condition-Filter (Issue #77 X3) ===
+      // Diese Checks sind extrem billig (Property-Lookup + continue) und reduzieren
+      // die Anzahl der teuren _conditionsMet()-Aufrufe signifikant.
+      //
+      // Hinweis für X4: Hier kann später eine echte index-basierte Kandidaten-Sammlung
+      // über EventRegistry erfolgen (z. B. getEventsForFaction + getEventsWithStoryTag).
+      // Aktuell reichen die günstigen per-Event Early-Filter aus.
 
-      // Faction-spezifische Condition vorfiltern
-      // (wenn aktuelle Deals < required min → Condition kann niemals erfüllt sein)
+      // blackmarket_deals_with_faction_min vorfiltern
       if (conds.blackmarket_deals_with_faction_min) {
-        const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
-        const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[faction_id] || 0;
-        if (deals < value) continue;
+        const cond = conds.blackmarket_deals_with_faction_min;
+        // Guard gegen ungültige Condition-Daten
+        if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
+          continue;
+        }
+        const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[cond.faction_id] ?? 0;
+        if (deals < cond.value) continue;
       }
 
-      // Story-Tag-Condition vorfiltern
-      // (wenn Tag nicht vorhanden → Condition kann niemals erfüllt sein)
-      if (conds.story_tag_exists && !this.state.hasStoryTag(conds.story_tag_exists)) {
-        continue;
+      // story_tag_exists vorfiltern
+      if (conds.story_tag_exists != null) {
+        // Guard: nur Strings/Tags sinnvoll prüfen
+        if (typeof conds.story_tag_exists !== 'string' || conds.story_tag_exists.length === 0) {
+          continue;
+        }
+        if (!this.state.hasStoryTag(conds.story_tag_exists)) {
+          continue;
+        }
       }
 
       // Weitere Conditions (corruption_score_min, rival_exists, active_affairs_count_min etc.)
-      // bleiben bewusst in _conditionsMet() – hier nur die günstigsten + häufigsten
-      // vorfiltern (Teil 1 der Roadmap).
+      // bleiben in _conditionsMet() – hier nur die günstigsten + häufigsten vorfiltern.
 
       if (this._conditionsMet(conds)) {
         active.push({
@@ -84,7 +95,7 @@ export class EventEngine {
   _conditionsMet(conds = {}) {
     if (conds.blackmarket_deals_with_faction_min) {
       const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
-      const deals = this.state.blackmarketMetrics.dealsPerFaction[faction_id] || 0;
+      const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[faction_id] ?? 0;
       if (deals < value) return false;
     }
     if (conds.blackmarket_rounds_consecutive_min && this.state.blackmarketMetrics.consecutiveDeals < conds.blackmarket_rounds_consecutive_min) {
