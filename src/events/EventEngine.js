@@ -44,6 +44,28 @@ export class EventEngine {
         continue;
       }
 
+      // Erweiterte Vorfilterung (Issue #77 X3) – faction + story_tag
+      // Diese early-continue sind extrem günstig und reduzieren die Anzahl
+      // der _conditionsMet()-Aufrufe signifikant bei 30k–100k Events.
+
+      // Faction-spezifische Condition vorfiltern
+      // (wenn aktuelle Deals < required min → Condition kann niemals erfüllt sein)
+      if (conds.blackmarket_deals_with_faction_min) {
+        const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
+        const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[faction_id] || 0;
+        if (deals < value) continue;
+      }
+
+      // Story-Tag-Condition vorfiltern
+      // (wenn Tag nicht vorhanden → Condition kann niemals erfüllt sein)
+      if (conds.story_tag_exists && !this.state.hasStoryTag(conds.story_tag_exists)) {
+        continue;
+      }
+
+      // Weitere Conditions (corruption_score_min, rival_exists, active_affairs_count_min etc.)
+      // bleiben bewusst in _conditionsMet() – hier nur die günstigsten + häufigsten
+      // vorfiltern (Teil 1 der Roadmap).
+
       if (this._conditionsMet(conds)) {
         active.push({
           id: ev.id,
