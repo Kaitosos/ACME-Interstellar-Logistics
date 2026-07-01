@@ -44,6 +44,39 @@ export class EventEngine {
         continue;
       }
 
+      // === Günstige Early-Condition-Filter (Issue #77 X3) ===
+      // Diese Checks sind extrem billig (Property-Lookup + continue) und reduzieren
+      // die Anzahl der teuren _conditionsMet()-Aufrufe signifikant.
+      //
+      // Hinweis für X4: Hier kann später eine echte index-basierte Kandidaten-Sammlung
+      // über EventRegistry erfolgen (z. B. getEventsForFaction + getEventsWithStoryTag).
+      // Aktuell reichen die günstigen per-Event Early-Filter aus.
+
+      // blackmarket_deals_with_faction_min vorfiltern
+      if (conds.blackmarket_deals_with_faction_min) {
+        const cond = conds.blackmarket_deals_with_faction_min;
+        // Guard gegen ungültige Condition-Daten
+        if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
+          continue;
+        }
+        const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[cond.faction_id] ?? 0;
+        if (deals < cond.value) continue;
+      }
+
+      // story_tag_exists vorfiltern
+      if (conds.story_tag_exists != null) {
+        // Guard: nur Strings/Tags sinnvoll prüfen
+        if (typeof conds.story_tag_exists !== 'string' || conds.story_tag_exists.length === 0) {
+          continue;
+        }
+        if (!this.state.hasStoryTag(conds.story_tag_exists)) {
+          continue;
+        }
+      }
+
+      // Weitere Conditions (corruption_score_min, rival_exists, active_affairs_count_min etc.)
+      // bleiben in _conditionsMet() – hier nur die günstigsten + häufigsten vorfiltern.
+
       if (this._conditionsMet(conds)) {
         active.push({
           id: ev.id,
@@ -62,7 +95,7 @@ export class EventEngine {
   _conditionsMet(conds = {}) {
     if (conds.blackmarket_deals_with_faction_min) {
       const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
-      const deals = this.state.blackmarketMetrics.dealsPerFaction[faction_id] || 0;
+      const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[faction_id] ?? 0;
       if (deals < value) return false;
     }
     if (conds.blackmarket_rounds_consecutive_min && this.state.blackmarketMetrics.consecutiveDeals < conds.blackmarket_rounds_consecutive_min) {
