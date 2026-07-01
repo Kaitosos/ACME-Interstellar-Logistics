@@ -60,9 +60,13 @@ export class EventRegistry {
   }
 
   /**
-   * Gibt alle geladenen Events als Array zurück.
-   * Nutzt internen Cache: Keine Allokation bei wiederholten Lesezugriffen,
-   * solange sich die Registry nicht geändert hat.
+   * Gibt alle geladenen Events als Array zurück (interner Lazy-Cache).
+   * Keine Allokation bei wiederholten Lesezugriffen, solange sich die Registry
+   * nicht geändert hat (wird bei loadEvents / addEvent / removeEvent invalidiert).
+   *
+   * ⚠️ WICHTIG: Der zurückgegebene Array ist ein **interner Cache**.
+   * Caller dürfen ihn NICHT mutieren (kein push, splice, sort, etc.).
+   * Bei Bedarf selbst kopieren: [...registry.getAll()]
    * @returns {Array<Object>}
    */
   getAll() {
