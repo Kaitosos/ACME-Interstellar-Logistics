@@ -19,6 +19,8 @@ export class GameLoop {
     this.eventEngine = new EventEngine(state, config, rng, eventBus);
     this.playerProgression = new PlayerProgression(state, config, eventBus);
     this.onboardingManager = new OnboardingManager(state, config, eventBus);
+
+    this._activeEventsThisRound = null; // Wiederverwendung des in endPhase1 berechneten Ergebnisses (Issue #76 X2)
   }
 
   startPhase1() {
@@ -43,17 +45,20 @@ export class GameLoop {
       routeId: r.id,
       projection: this.routeManager.calculateProfit(r)
     }));
+    const activeEvents = this.eventEngine.checkTriggers();
+    this._activeEventsThisRound = activeEvents;
     return {
       routeProjections: projections,
       riskAnalysis: { overallAuditRisk: this.state.player.corruptionScore * 0.8 + this.state.blackmarketMetrics.riskLevel },
-      activeEvents: this.eventEngine.checkTriggers(),
+      activeEvents,
       unlockedFeatures: this.state.unlockedFeatures
     };
   }
 
   endPhase2() {
     this.state.setPhase(3);
-    const events = this.eventEngine.checkTriggers();
+    // Einmaliges Ergebnis aus endPhase1 wiederverwenden → 100% konsistent, auch bei Phase-2-Mutationen
+    const events = this._activeEventsThisRound ?? this.eventEngine.checkTriggers();
     return {
       externalProblems: events,
       internalProblems: this.npcManager.processNPCActions(),
@@ -65,6 +70,8 @@ export class GameLoop {
   endPhase3(executedEventResults = []) {
     const routeResults = this.routeManager.executeAllRoutes();
     this.state.advanceRound();
+
+    this._activeEventsThisRound = null; // Für nächste Runde zurücksetzen
 
     this.state.ownedShips?.forEach(ship => {
       const shipDef = this.config.getEntry('ships', ship.configId);
