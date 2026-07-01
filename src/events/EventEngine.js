@@ -17,9 +17,23 @@ export class EventEngine {
     if (eventsCfg?.entries) {
       this.eventRegistry.loadEvents(eventsCfg.entries);
     }
+
+    // Rundenbasierter Cache für checkTriggers() Ergebnis (Issue #76 X2)
+    // Warum: Vermeidet doppelte _conditionsMet-Evaluation innerhalb einer Runde,
+    // wenn State zwischen endPhase1 und endPhase2 unverändert ist.
+    // Invalidierung erfolgt automatisch durch Round-Wechsel (state.round steigt nur in endPhase3).
+    this._cachedActiveEvents = null;
+    this._cacheRound = -1;
   }
 
   checkTriggers() {
+    const currentRound = this.state.round ?? 0;
+
+    // Cache-Hit innerhalb derselben Runde → sofort gecachtes Ergebnis (keine erneute Evaluation)
+    if (this._cacheRound === currentRound && this._cachedActiveEvents !== null) {
+      return this._cachedActiveEvents;
+    }
+
     // Nutze die Registry (aus Issue #69/3) statt wiederholtem Config-Zugriff
     const allEvents = this.eventRegistry.getAll();
     const active = [];
@@ -56,6 +70,8 @@ export class EventEngine {
       }
     }
     this.state.activeEvents = active.slice(0, 2);
+    this._cachedActiveEvents = this.state.activeEvents;
+    this._cacheRound = currentRound;
     return this.state.activeEvents;
   }
 
