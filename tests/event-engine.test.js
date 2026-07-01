@@ -2,6 +2,7 @@
 // Split from test_core.js during #57 cleanup
 // Performance Benchmarks (optional) added for Issue #67 (Phase 0 Scalability Roadmap)
 // EventRegistry Tests added as follow-up to Issue #69
+// Caching tests for getAll() added for Issue #75
 
 import assert from 'node:assert/strict';
 import { EventEngine } from '../src/events/EventEngine.js';
@@ -129,6 +130,52 @@ export async function runTests() {
       { id: 'valid2' }
     ]);
     assert.strictEqual(reg.getAll().length, 2);
+  });
+
+  // === EventRegistry Caching Tests (Issue #75) ===
+
+  t.test('EventRegistry – getAll() returns stable reference until mutation', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([{ id: 'e1' }, { id: 'e2' }]);
+    const a1 = reg.getAll();
+    const a2 = reg.getAll();
+    assert.strictEqual(a1, a2, 'Same reference on cache hit');
+    assert.strictEqual(a1.length, 2);
+  });
+
+  t.test('EventRegistry – cache invalidation on addEvent', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([{ id: 'e1' }]);
+    const before = reg.getAll();
+    reg.addEvent({ id: 'e2' });
+    const after = reg.getAll();
+    assert.notStrictEqual(before, after);
+    assert.strictEqual(after.length, 2);
+    assert.ok(after.some(e => e.id === 'e2'));
+  });
+
+  t.test('EventRegistry – cache invalidation on removeEvent + non-existing id', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([{ id: 'e1' }, { id: 'e2' }]);
+    const before = reg.getAll();
+    const removed = reg.removeEvent('e1');
+    assert.strictEqual(removed, true);
+    const after = reg.getAll();
+    assert.notStrictEqual(before, after);
+    assert.strictEqual(after.length, 1);
+
+    const removed2 = reg.removeEvent('nonexistent');
+    assert.strictEqual(removed2, false);
+    assert.strictEqual(reg.getAll(), after, 'No invalidation on no-op remove');
+  });
+
+  t.test('EventRegistry – loadEvents always invalidates cache', () => {
+    const reg = new EventRegistry();
+    reg.loadEvents([{ id: 'e1' }]);
+    const a1 = reg.getAll();
+    reg.loadEvents([{ id: 'e2' }]);
+    const a2 = reg.getAll();
+    assert.notStrictEqual(a1, a2);
   });
 
   t.test('EventEngine Constructor – Registry wird korrekt befüllt (Integration)', () => {
