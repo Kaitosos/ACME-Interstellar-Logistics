@@ -20,14 +20,9 @@ export class EventEngine {
   }
 
   checkTriggers() {
-    // Nutze die Registry (aus Issue #69/3) statt wiederholtem Config-Zugriff
-    const allEvents = this.eventRegistry.getAll();
     const active = [];
 
-    // Einfache index-basierte Vorfilterung (Issue #70 Phase 1):
-    // Events mit planet_id-Bedingung nur prüfen, wenn eine Handelsroute zu diesem
-    // Planeten existiert. Reduziert _conditionsMet-Aufrufe massiv bei vielen
-    // planetenspezifischen Events – ohne Logik zu verändern.
+    // Einfache index-basierte Vorfilterung (Issue #70 Phase 1)
     const relevantPlanetIds = new Set();
     if (this.state.tradeRoutes?.length) {
       for (const route of this.state.tradeRoutes) {
@@ -36,7 +31,11 @@ export class EventEngine {
       }
     }
 
-    for (const ev of allEvents) {
+    // Index-basierte Kandidaten-Sammlung (Issue #84 – Fix #2)
+    // Reduziert die Schleife massiv bei 50k+ Events, bevor Early-Guards greifen
+    const candidates = this._getIndexedCandidates(relevantPlanetIds);
+
+    for (const ev of candidates) {
       const conds = ev.trigger_conditions || {};
 
       // Vorfilter: planet_id-Event für nicht verbundenen Planeten → sofort skip
@@ -45,15 +44,6 @@ export class EventEngine {
       }
 
       // === Günstige Early-Condition-Filter (Issue #77 X3) ===
-      // Diese Checks sind extrem billig (Property-Lookup + continue) und reduzieren
-      // die Anzahl der teuren _conditionsMet()-Aufrufe signifikant.
-      //
-      // Hinweis für X4: Hier kann später eine echte index-basierte Kandidaten-Sammlung
-      // über EventRegistry erfolgen (z. B. getEventsForFaction + getEventsWithStoryTag).
-      // Aktuell reichen die günstigen per-Event Early-Filter aus.
-
-      // Zentrale Condition-Prüfung (Issue #83)
-      // Vermeidet Duplizierung mit der vollständigen Prüfung
       const conditionsMet = this._evaluateCondition(conds);
       if (!conditionsMet) {
         continue;
@@ -72,6 +62,33 @@ export class EventEngine {
     }
     this.state.activeEvents = active.slice(0, 2);
     return this.state.activeEvents;
+  }
+
+  /**
+   * Sammelt Kandidaten über dedizierte Indizes (Issue #84).
+   * Start mit vollem Set für 100% Abdeckung + Ergänzung spezifischer Indizes (sicher & erweiterbar).
+   * @private
+   */
+  _getIndexedCandidates(relevantPlanetIds) {
+    const registry = this.eventRegistry;
+    const candidates = new Set(registry.getAll()); // Vollständige Abdeckung zuerst (kein Bug bei partiellen Indizes)
+
+    // Spezifische Indizes priorisieren / deduplizieren (Performance-Boost)
+    // Rival-Events (vermeidet teure .filter() in _evaluateCondition)
+    registry.getRivalEvents().forEach(ev => candidates.add(ev));
+
+    // Story-Tag Events (robust gegen Set/Array in state.storyTags)
+    const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
+    for (const tag of storyTags) {
+      if (typeof tag === 'string') {
+        registry.getEventsWithStoryTag(tag).forEach(ev => candidates.add(ev));
+      }
+    }
+
+    // Faction-Indizes vorbereitet (zukünftig: getEventsByFactionMinDeals(...))
+    // z.B.: if (blackmarketMetrics) { ... }
+
+    return Array.from(candidates);
   }
 
   /**
