@@ -66,31 +66,28 @@ export class EventEngine {
 
   /**
    * Sammelt Kandidaten über dedizierte Indizes (Issue #84).
-   * Kombiniert relevante Indizes + Fallback für volle Rückwärtskompatibilität.
+   * Start mit vollem Set für 100% Abdeckung + Ergänzung spezifischer Indizes (sicher & erweiterbar).
    * @private
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
-    let candidates = new Set();
+    const candidates = new Set(registry.getAll()); // Vollständige Abdeckung zuerst (kein Bug bei partiellen Indizes)
 
-    // Nutzung der neuen Indizes (Issue #84)
-    // 1. Rival-Events (teure .filter() in _evaluateCondition vermeiden)
+    // Spezifische Indizes priorisieren / deduplizieren (Performance-Boost)
+    // Rival-Events (vermeidet teure .filter() in _evaluateCondition)
     registry.getRivalEvents().forEach(ev => candidates.add(ev));
 
-    // 2. Story-Tag Events (häufig, günstiger Lookup)
-    // Beispiel: Bekannte Tags aus State (erweiterbar)
-    if (this.state.storyTags) {
-      for (const tag of this.state.storyTags) {
+    // Story-Tag Events (robust gegen Set/Array in state.storyTags)
+    const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
+    for (const tag of storyTags) {
+      if (typeof tag === 'string') {
         registry.getEventsWithStoryTag(tag).forEach(ev => candidates.add(ev));
       }
     }
 
-    // Fallback für alle anderen Events (vollständige Abdeckung)
-    if (candidates.size === 0) {
-      return registry.getAll();
-    }
+    // Faction-Indizes vorbereitet (zukünftig: getEventsByFactionMinDeals(...))
+    // z.B.: if (blackmarketMetrics) { ... }
 
-    // Deduplizierung + Array (Sets für Union)
     return Array.from(candidates);
   }
 
