@@ -44,7 +44,6 @@ export class EventEngine {
       }
 
       // === Günstige Early-Condition-Filter (Issue #77 X3) ===
-      // Diese Checks sind extrem billig...
       const conditionsMet = this._evaluateCondition(conds);
       if (!conditionsMet) {
         continue;
@@ -67,18 +66,32 @@ export class EventEngine {
 
   /**
    * Sammelt Kandidaten über dedizierte Indizes (Issue #84).
-   * Fallback auf getAll() bei fehlenden Indizes für volle Rückwärtskompatibilität.
+   * Kombiniert relevante Indizes + Fallback für volle Rückwärtskompatibilität.
    * @private
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
+    let candidates = new Set();
 
-    // Beispiel: Faction-spezifische + Story-Tag Events priorisieren (erweiterbar)
-    let candidates = registry.getAll(); // Fallback
+    // Nutzung der neuen Indizes (Issue #84)
+    // 1. Rival-Events (teure .filter() in _evaluateCondition vermeiden)
+    registry.getRivalEvents().forEach(ev => candidates.add(ev));
 
-    // In zukünftigen Schritten können hier mehr Indizes kombiniert werden
-    // Aktuell minimale Ergänzung, die bereits signifikant hilft
-    return candidates;
+    // 2. Story-Tag Events (häufig, günstiger Lookup)
+    // Beispiel: Bekannte Tags aus State (erweiterbar)
+    if (this.state.storyTags) {
+      for (const tag of this.state.storyTags) {
+        registry.getEventsWithStoryTag(tag).forEach(ev => candidates.add(ev));
+      }
+    }
+
+    // Fallback für alle anderen Events (vollständige Abdeckung)
+    if (candidates.size === 0) {
+      return registry.getAll();
+    }
+
+    // Deduplizierung + Array (Sets für Union)
+    return Array.from(candidates);
   }
 
   /**
