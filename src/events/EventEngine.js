@@ -52,13 +52,14 @@ export class EventEngine {
       // über EventRegistry erfolgen (z. B. getEventsForFaction + getEventsWithStoryTag).
       // Aktuell reichen die günstigen per-Event Early-Filter aus.
 
-      // Zentrale Condition-Prüfung für Early-Guards (Issue #83)
+      // Zentrale Condition-Prüfung (Issue #83)
       // Vermeidet Duplizierung mit der vollständigen Prüfung
-      if (!this._evaluateCondition(conds)) {
+      const conditionsMet = this._evaluateCondition(conds);
+      if (!conditionsMet) {
         continue;
       }
 
-      if (this._evaluateCondition(conds)) {
+      if (conditionsMet) {
         active.push({
           id: ev.id,
           title: ev.title,
