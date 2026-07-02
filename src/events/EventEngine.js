@@ -52,32 +52,13 @@ export class EventEngine {
       // über EventRegistry erfolgen (z. B. getEventsForFaction + getEventsWithStoryTag).
       // Aktuell reichen die günstigen per-Event Early-Filter aus.
 
-      // blackmarket_deals_with_faction_min vorfiltern
-      if (conds.blackmarket_deals_with_faction_min) {
-        const cond = conds.blackmarket_deals_with_faction_min;
-        // Guard gegen ungültige Condition-Daten
-        if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
-          continue;
-        }
-        const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[cond.faction_id] ?? 0;
-        if (deals < cond.value) continue;
+      // Zentrale Condition-Prüfung für Early-Guards (Issue #83)
+      // Vermeidet Duplizierung mit der vollständigen Prüfung
+      if (!this._evaluateCondition(conds)) {
+        continue;
       }
 
-      // story_tag_exists vorfiltern
-      if (conds.story_tag_exists != null) {
-        // Guard: nur Strings/Tags sinnvoll prüfen
-        if (typeof conds.story_tag_exists !== 'string' || conds.story_tag_exists.length === 0) {
-          continue;
-        }
-        if (!this.state.hasStoryTag(conds.story_tag_exists)) {
-          continue;
-        }
-      }
-
-      // Weitere Conditions (corruption_score_min, rival_exists, active_affairs_count_min etc.)
-      // bleiben in _conditionsMet() – hier nur die günstigsten + häufigsten vorfiltern.
-
-      if (this._conditionsMet(conds)) {
+      if (this._evaluateCondition(conds)) {
         active.push({
           id: ev.id,
           title: ev.title,
@@ -92,12 +73,26 @@ export class EventEngine {
     return this.state.activeEvents;
   }
 
-  _conditionsMet(conds = {}) {
+  /**
+   * Zentrale Hilfsmethode zur Evaluation aller Trigger-Conditions.
+   * Wird sowohl von Early-Guards in checkTriggers() als auch für die vollständige Prüfung genutzt.
+   * Entfernt vollständig die Duplizierung (Issue #83).
+   * @param {Object} conds - trigger_conditions Objekt eines Events
+   * @returns {boolean} true wenn alle Bedingungen erfüllt sind
+   * @private
+   */
+  _evaluateCondition(conds = {}) {
+    // blackmarket_deals_with_faction_min (Early-Guard + vollständige Prüfung)
     if (conds.blackmarket_deals_with_faction_min) {
-      const { faction_id, value } = conds.blackmarket_deals_with_faction_min;
-      const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[faction_id] ?? 0;
-      if (deals < value) return false;
+      const cond = conds.blackmarket_deals_with_faction_min;
+      // Guard gegen ungültige Condition-Daten
+      if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
+        return false;
+      }
+      const deals = this.state.blackmarketMetrics?.dealsPerFaction?.[cond.faction_id] ?? 0;
+      if (deals < cond.value) return false;
     }
+
     if (conds.blackmarket_rounds_consecutive_min && this.state.blackmarketMetrics.consecutiveDeals < conds.blackmarket_rounds_consecutive_min) {
       return false;
     }
@@ -106,7 +101,18 @@ export class EventEngine {
     if (conds.corruption_score_min && this.state.player.corruptionScore < conds.corruption_score_min) return false;
     if (conds.board_confidence_max && this.state.company.boardConfidence > conds.board_confidence_max) return false;
     if (conds.rival_exists && this.state.npcs.filter(n => n.ambition > 70 && n.loyalty < 45).length === 0) return false;
-    if (conds.story_tag_exists && !this.state.hasStoryTag(conds.story_tag_exists)) return false;
+
+    // story_tag_exists (Guard + Prüfung)
+    if (conds.story_tag_exists != null) {
+      // Guard: nur Strings/Tags sinnvoll prüfen
+      if (typeof conds.story_tag_exists !== 'string' || conds.story_tag_exists.length === 0) {
+        return false;
+      }
+      if (!this.state.hasStoryTag(conds.story_tag_exists)) {
+        return false;
+      }
+    }
+
     return true;
   }
 
