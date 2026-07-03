@@ -12,6 +12,7 @@ export class EventRegistry {
     this._byStoryTag = new Map();       // tag -> Set<eventId>
     this._rivalEvents = new Set();      // eventIds mit rival_exists
     this._cachedAll = null; // Lazy-Cache für getAll() – wird bei Mutatoren invalidiert
+    this._cachedIds = null; // Separater Cache für IDs (Issue #89 Performance-Fix)
   }
 
   /**
@@ -28,7 +29,8 @@ export class EventRegistry {
         this._indexEvent(event);
       }
     }
-    this._cachedAll = null; // Cache invalidieren
+    this._cachedAll = null;
+    this._cachedIds = null; // Cache invalidieren
   }
 
   /**
@@ -41,6 +43,7 @@ export class EventRegistry {
       this._byId.set(event.id, event);
       this._indexEvent(event);
       this._cachedAll = null;
+      this._cachedIds = null;
     }
   }
 
@@ -55,6 +58,7 @@ export class EventRegistry {
     if (existed) {
       this._removeFromIndexes(id);
       this._cachedAll = null;
+      this._cachedIds = null;
     }
     return existed;
   }
@@ -70,13 +74,7 @@ export class EventRegistry {
 
   /**
    * Gibt alle geladenen Events als Array zurück (interner Lazy-Cache).
-   * Keine Allokation bei wiederholten Lesezugriffen, solange sich die Registry
-   * nicht geändert hat (wird bei loadEvents / addEvent / removeEvent invalidiert).
-   *
-   * ⚠️ WICHTIG: Der zurückgegebene Array ist ein **interner Cache**.
-   * Caller dürfen ihn NICHT mutieren (kein push, splice, sort, etc.).
-   * Bei Bedarf selbst kopieren: [...registry.getAll()]
-   * @returns {Array<Object>}
+   * Keine Allokation bei wiederholten Lesezugriffen...
    */
   getAll() {
     if (this._cachedAll === null) {
@@ -86,15 +84,17 @@ export class EventRegistry {
   }
 
   /**
-   * Gibt alle Event-IDs zurück (für performante, ID-basierte Candidate-Sammlung in EventEngine).
-   * Nutzt denselben internen Cache – keine zusätzliche Allokation bei wiederholtem Aufruf.
-   * Teil des Performance-Polish für Issue #89.
+   * Gibt alle Event-IDs zurück (für performante ID-basierte Candidate-Sammlung).
+   * Nutzt separaten Cache – keine Allokation bei wiederholtem Aufruf (Issue #89).
    */
   getAllIds() {
-    if (this._cachedAll === null) {
-      this._cachedAll = Array.from(this._byId.values());
+    if (this._cachedIds === null) {
+      if (this._cachedAll === null) {
+        this._cachedAll = Array.from(this._byId.values());
+      }
+      this._cachedIds = this._cachedAll.map(ev => ev.id);
     }
-    return this._cachedAll.map(ev => ev.id);
+    return this._cachedIds;
   }
 
   // ==================== Neue dedizierte Indizes (Issue #84) ====================
