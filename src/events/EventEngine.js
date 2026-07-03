@@ -2,6 +2,7 @@
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
  * Mit leichtgewichtigen Procedural Templates (Issue #85 Step 3).
  * Performance-Optimiert für Skalierbarkeit (Issue #89).
+ * Vollständige EventGenerator-Integration (Issue #90).
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -25,14 +26,14 @@ export class EventEngine {
   }
 
   _registerExampleTemplates() {
-    // TODO: Später über Config laden (nächster Step)
+    // TODO: Später über Config laden (nächster Roadmap-Step)
     this.eventGenerator.registerTemplate({
       id: 'blackmarket_dynamic_deal',
       generate: (state, rng) => {
         if (!state.blackmarketMetrics?.access) return null;
         const dealValue = Math.floor(rng.next() * 15000) + 5000; // configurable later
         return {
-          id: `bm_deal_${Math.floor(rng.next() * 1000000)}`,
+          id: `bm_deal_${Date.now()}_${Math.floor(rng.next() * 10000)}`, // stabilere ID für Registry
           title: 'Dynamischer Schwarzmarkt-Deal',
           flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
           options: [
@@ -94,6 +95,8 @@ export class EventEngine {
       if (!seen.has(g.id)) {
         active.push(g);
         seen.add(g.id);
+        // Vollständige Registry-Integration (Issue #90): Generierte Events für O(1)-Lookup + Indizes verfügbar machen
+        this.eventRegistry.addEvent(g);
       }
     }
 
@@ -162,7 +165,7 @@ export class EventEngine {
   executeEvent(eventId, optionId) {
     let ev = this.eventRegistry.getById(eventId);
     if (!ev) {
-      ev = this.state.activeEvents.find(e => e.id === eventId);
+      ev = this.state.activeEvents?.find(e => e.id === eventId);
     }
     if (!ev) throw new Error('Event not found: ' + eventId);
 
