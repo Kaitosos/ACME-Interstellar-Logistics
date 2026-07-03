@@ -1,6 +1,7 @@
 /**
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
  * Mit leichtgewichtigen Procedural Templates (Issue #85 Step 3).
+ * Performance-Optimiert für Skalierbarkeit (Issue #89).
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -86,7 +87,7 @@ export class EventEngine {
       }
     }
 
-    // Generierte Templates (dedup + normalized)
+    // Generierte Templates (dedup + normalized) – effizient mit ID-Set
     const generated = this.eventGenerator.generateEvents(this.state, 2);
     const seen = new Set(active.map(e => e.id));
     for (const g of generated) {
@@ -100,19 +101,32 @@ export class EventEngine {
     return this.state.activeEvents;
   }
 
+  /**
+   * Holt Kandidaten-Events performant per ID (Issue #89).
+   * Vermeidet Objekt-Sets und unnötige Duplikate durch primitive IDs.
+   * Registry-Indizes + getById sorgen für minimale Allokationen.
+   */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
-    const candidates = new Set(registry.getAll());
-    registry.getRivalEvents().forEach(ev => candidates.add(ev));
 
+    // ID-Set für Deduplizierung – sehr günstig (Primitives)
+    const candidateIds = new Set(registry.getAllIds());
+
+    // Rivals (bereits ID-basiert in Registry)
+    registry.getRivalEvents().forEach(ev => candidateIds.add(ev.id));
+
+    // Story-Tags (Registry-Indizes nutzen)
     const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
-        registry.getEventsWithStoryTag(tag).forEach(ev => candidates.add(ev));
+        registry.getEventsWithStoryTag(tag).forEach(ev => candidateIds.add(ev.id));
       }
     }
 
-    return Array.from(candidates);
+    // Zurück zu Event-Objekten (nur notwendige Filterung)
+    return Array.from(candidateIds)
+      .map(id => registry.getById(id))
+      .filter(Boolean);
   }
 
   _evaluateCondition(conds = {}) {
