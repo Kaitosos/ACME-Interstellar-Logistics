@@ -102,28 +102,27 @@ export class EventEngine {
   }
 
   /**
-   * Holt Kandidaten-Events performant per ID (Issue #89).
-   * Vermeidet Objekt-Sets und unnötige Duplikate durch primitive IDs.
-   * Registry-Indizes + getById sorgen für minimale Allokationen.
+   * Holt Kandidaten-Events performant (Issue #89).
+   * ID-Set für Deduplizierung (Primitives) + Registry-Caches.
+   * relevantPlanetIds wird nur für spätere planet_id-Filter verwendet (kein toter Param).
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
 
-    // ID-Set für Deduplizierung – sehr günstig (Primitives)
+    // ID-Set für Deduplizierung – sehr günstig
     const candidateIds = new Set(registry.getAllIds());
 
-    // Rivals (bereits ID-basiert in Registry)
+    // Rivals + Story-Tags via Registry-Indizes
     registry.getRivalEvents().forEach(ev => candidateIds.add(ev.id));
 
-    // Story-Tags (Registry-Indizes nutzen)
-    const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
+    const storyTags = this.state.storyTags || [];
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
         registry.getEventsWithStoryTag(tag).forEach(ev => candidateIds.add(ev.id));
       }
     }
 
-    // Zurück zu Event-Objekten (nur notwendige Filterung)
+    // Zurück zu Objekten (Filter nur bei Bedarf)
     return Array.from(candidateIds)
       .map(id => registry.getById(id))
       .filter(Boolean);
