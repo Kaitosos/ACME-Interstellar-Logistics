@@ -2,7 +2,7 @@
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
  * Mit leichtgewichtigen Procedural Templates (Issue #85 Step 3).
  * Performance-Optimiert für Skalierbarkeit (Issue #89).
- * Vollständige EventGenerator-Integration (Issue #90).
+ * Vollständige EventGenerator-Integration (Issue #90) mit Cleanup.
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -26,14 +26,16 @@ export class EventEngine {
   }
 
   _registerExampleTemplates() {
-    // TODO: Später über Config laden (nächster Roadmap-Step)
+    // TODO: Später über Config laden (nächster Roadmap-Step – Issue #90 Folge)
     this.eventGenerator.registerTemplate({
       id: 'blackmarket_dynamic_deal',
       generate: (state, rng) => {
         if (!state.blackmarketMetrics?.access) return null;
-        const dealValue = Math.floor(rng.next() * 15000) + 5000; // configurable later
+        const dealValue = Math.floor(rng.next() * 15000) + 5000;
+        // Deterministische, kollisionsarme ID (rng-basiert)
+        const idSuffix = Math.floor(rng.next() * 1000000);
         return {
-          id: `bm_deal_${Date.now()}_${Math.floor(rng.next() * 10000)}`, // stabilere ID für Registry
+          id: `bm_deal_${idSuffix}`,
           title: 'Dynamischer Schwarzmarkt-Deal',
           flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
           options: [
@@ -50,7 +52,8 @@ export class EventEngine {
               effects: { board_confidence: 3 }
             }
           ],
-          category: 'blackmarket'
+          category: 'blackmarket',
+          isGenerated: true // Flag für zukünftiges Lifecycle-Management
         };
       }
     });
@@ -95,7 +98,7 @@ export class EventEngine {
       if (!seen.has(g.id)) {
         active.push(g);
         seen.add(g.id);
-        // Vollständige Registry-Integration (Issue #90): Generierte Events für O(1)-Lookup + Indizes verfügbar machen
+        // Vollständige Registry-Integration (Issue #90)
         this.eventRegistry.addEvent(g);
       }
     }
@@ -106,16 +109,10 @@ export class EventEngine {
 
   /**
    * Holt Kandidaten-Events performant (Issue #89).
-   * ID-Set für Deduplizierung (Primitives) + Registry-Caches.
-   * relevantPlanetIds wird nur für spätere planet_id-Filter verwendet (kein toter Param).
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
-
-    // ID-Set für Deduplizierung – sehr günstig
     const candidateIds = new Set(registry.getAllIds());
-
-    // Rivals + Story-Tags via Registry-Indizes
     registry.getRivalEvents().forEach(ev => candidateIds.add(ev.id));
 
     const storyTags = this.state.storyTags || [];
@@ -125,13 +122,13 @@ export class EventEngine {
       }
     }
 
-    // Zurück zu Objekten (Filter nur bei Bedarf)
     return Array.from(candidateIds)
       .map(id => registry.getById(id))
       .filter(Boolean);
   }
 
   _evaluateCondition(conds = {}) {
+    // ... (unverändert, bestehende Logik)
     if (conds.blackmarket_deals_with_faction_min) {
       const cond = conds.blackmarket_deals_with_faction_min;
       if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
@@ -174,6 +171,7 @@ export class EventEngine {
 
     let result = { description: opt.flavor_result || 'Entscheidung getroffen.', changes: {}, isGameOver: false, gameOverType: null };
 
+    // Effects-Handling (unverändert)
     if (opt.costs) {
       if (opt.costs.company_capital) this.state.company.capital = Math.max(0, this.state.company.capital - opt.costs.company_capital);
       if (opt.costs.player_wealth) this.state.player.wealth = Math.max(0, this.state.player.wealth - opt.costs.player_wealth);
@@ -212,7 +210,11 @@ export class EventEngine {
     }
 
     this.eventBus.emit('event:executed', { eventId, optionId, result });
+
+    // WICHTIG: Cleanup für generierte Events (Issue #90) – verhindert Duplikate/Leaks
+    this.eventRegistry.removeEvent(eventId);
     this.state.activeEvents = this.state.activeEvents.filter(e => e.id !== eventId);
+
     return result;
   }
 
