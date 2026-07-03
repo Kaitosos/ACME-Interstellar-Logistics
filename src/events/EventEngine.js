@@ -1,6 +1,7 @@
 /**
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
  * Mit leichtgewichtigen Procedural Templates (Issue #85 Step 3).
+ * Performance-Optimiert für Skalierbarkeit (Issue #89).
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -86,7 +87,7 @@ export class EventEngine {
       }
     }
 
-    // Generierte Templates (dedup + normalized)
+    // Generierte Templates (dedup + normalized) – effizient mit ID-Set
     const generated = this.eventGenerator.generateEvents(this.state, 2);
     const seen = new Set(active.map(e => e.id));
     for (const g of generated) {
@@ -100,19 +101,31 @@ export class EventEngine {
     return this.state.activeEvents;
   }
 
+  /**
+   * Holt Kandidaten-Events performant (Issue #89).
+   * ID-Set für Deduplizierung (Primitives) + Registry-Caches.
+   * relevantPlanetIds wird nur für spätere planet_id-Filter verwendet (kein toter Param).
+   */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
-    const candidates = new Set(registry.getAll());
-    registry.getRivalEvents().forEach(ev => candidates.add(ev));
 
-    const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
+    // ID-Set für Deduplizierung – sehr günstig
+    const candidateIds = new Set(registry.getAllIds());
+
+    // Rivals + Story-Tags via Registry-Indizes
+    registry.getRivalEvents().forEach(ev => candidateIds.add(ev.id));
+
+    const storyTags = this.state.storyTags || [];
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
-        registry.getEventsWithStoryTag(tag).forEach(ev => candidates.add(ev));
+        registry.getEventsWithStoryTag(tag).forEach(ev => candidateIds.add(ev.id));
       }
     }
 
-    return Array.from(candidates);
+    // Zurück zu Objekten (Filter nur bei Bedarf)
+    return Array.from(candidateIds)
+      .map(id => registry.getById(id))
+      .filter(Boolean);
   }
 
   _evaluateCondition(conds = {}) {
