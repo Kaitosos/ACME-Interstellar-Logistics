@@ -85,6 +85,18 @@ export class EventRegistry {
     return this._cachedAll;
   }
 
+  /**
+   * Gibt alle Event-IDs zurück (für performante, ID-basierte Candidate-Sammlung in EventEngine).
+   * Nutzt denselben internen Cache – keine zusätzliche Allokation bei wiederholtem Aufruf.
+   * Teil des Performance-Polish für Issue #89.
+   */
+  getAllIds() {
+    if (this._cachedAll === null) {
+      this._cachedAll = Array.from(this._byId.values());
+    }
+    return this._cachedAll.map(ev => ev.id);
+  }
+
   // ==================== Neue dedizierte Indizes (Issue #84) ====================
 
   /** @private */
