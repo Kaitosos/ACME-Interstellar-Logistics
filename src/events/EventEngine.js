@@ -1,7 +1,9 @@
 /**
  * EventEngine - Prüft Trigger, führt Events aus, verarbeitet Delayed Effects.
+ * Mit leichtgewichtigen Procedural Templates (Issue #85 Step 3).
  */
 import { EventRegistry } from './EventRegistry.js';
+import { EventGenerator } from './EventGenerator.js';
 
 export class EventEngine {
   constructor(state, config, rng, eventBus) {
@@ -11,18 +13,50 @@ export class EventEngine {
     this.eventBus = eventBus;
     this.delayedEffects = [];
 
-    // EventRegistry für O(1)-Lookup in executeEvent (Skalierbarkeit Issue #69)
     this.eventRegistry = new EventRegistry();
     const eventsCfg = this.config.get('events');
     if (eventsCfg?.entries) {
       this.eventRegistry.loadEvents(eventsCfg.entries);
     }
+
+    this.eventGenerator = new EventGenerator(rng);
+    this._registerExampleTemplates();
+  }
+
+  _registerExampleTemplates() {
+    // TODO: Später über Config laden (nächster Step)
+    this.eventGenerator.registerTemplate({
+      id: 'blackmarket_dynamic_deal',
+      generate: (state, rng) => {
+        if (!state.blackmarketMetrics?.access) return null;
+        const dealValue = Math.floor(rng.next() * 15000) + 5000; // configurable later
+        return {
+          id: `bm_deal_${Math.floor(rng.next() * 1000000)}`,
+          title: 'Dynamischer Schwarzmarkt-Deal',
+          flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
+          options: [
+            {
+              id: 'accept',
+              label: 'Annehmen',
+              description: 'Zahle und nimm die Ware.',
+              effects: { company_capital: -dealValue * 0.8, corruption_score: 5 }
+            },
+            {
+              id: 'decline',
+              label: 'Ablehnen',
+              description: 'Sicherheit geht vor.',
+              effects: { board_confidence: 3 }
+            }
+          ],
+          category: 'blackmarket'
+        };
+      }
+    });
   }
 
   checkTriggers() {
     const active = [];
 
-    // Einfache index-basierte Vorfilterung (Issue #70 Phase 1)
     const relevantPlanetIds = new Set();
     if (this.state.tradeRoutes?.length) {
       for (const route of this.state.tradeRoutes) {
@@ -31,24 +65,15 @@ export class EventEngine {
       }
     }
 
-    // Index-basierte Kandidaten-Sammlung (Issue #84 – Fix #2)
-    // Reduziert die Schleife massiv bei 50k+ Events, bevor Early-Guards greifen
     const candidates = this._getIndexedCandidates(relevantPlanetIds);
 
     for (const ev of candidates) {
       const conds = ev.trigger_conditions || {};
-
-      // Vorfilter: planet_id-Event für nicht verbundenen Planeten → sofort skip
       if (conds.planet_id && !relevantPlanetIds.has(conds.planet_id)) {
         continue;
       }
 
-      // === Günstige Early-Condition-Filter (Issue #77 X3) ===
       const conditionsMet = this._evaluateCondition(conds);
-      if (!conditionsMet) {
-        continue;
-      }
-
       if (conditionsMet) {
         active.push({
           id: ev.id,
@@ -60,24 +85,26 @@ export class EventEngine {
         });
       }
     }
-    this.state.activeEvents = active.slice(0, 2);
+
+    // Generierte Templates (dedup + normalized)
+    const generated = this.eventGenerator.generateEvents(this.state, 2);
+    const seen = new Set(active.map(e => e.id));
+    for (const g of generated) {
+      if (!seen.has(g.id)) {
+        active.push(g);
+        seen.add(g.id);
+      }
+    }
+
+    this.state.activeEvents = active.slice(0, 3);
     return this.state.activeEvents;
   }
 
-  /**
-   * Sammelt Kandidaten über dedizierte Indizes (Issue #84).
-   * Start mit vollem Set für 100% Abdeckung + Ergänzung spezifischer Indizes (sicher & erweiterbar).
-   * @private
-   */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
-    const candidates = new Set(registry.getAll()); // Vollständige Abdeckung zuerst (kein Bug bei partiellen Indizes)
-
-    // Spezifische Indizes priorisieren / deduplizieren (Performance-Boost)
-    // Rival-Events (vermeidet teure .filter() in _evaluateCondition)
+    const candidates = new Set(registry.getAll());
     registry.getRivalEvents().forEach(ev => candidates.add(ev));
 
-    // Story-Tag Events (robust gegen Set/Array in state.storyTags)
     const storyTags = this.state.storyTags || (this.state.hasStoryTag ? [] : []);
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
@@ -85,25 +112,12 @@ export class EventEngine {
       }
     }
 
-    // Faction-Indizes vorbereitet (zukünftig: getEventsByFactionMinDeals(...))
-    // z.B.: if (blackmarketMetrics) { ... }
-
     return Array.from(candidates);
   }
 
-  /**
-   * Zentrale Hilfsmethode zur Evaluation aller Trigger-Conditions.
-   * Wird sowohl von Early-Guards in checkTriggers() als auch für die vollständige Prüfung genutzt.
-   * Entfernt vollständig die Duplizierung (Issue #83).
-   * @param {Object} conds - trigger_conditions Objekt eines Events
-   * @returns {boolean} true wenn alle Bedingungen erfüllt sind
-   * @private
-   */
   _evaluateCondition(conds = {}) {
-    // blackmarket_deals_with_faction_min (Early-Guard + vollständige Prüfung)
     if (conds.blackmarket_deals_with_faction_min) {
       const cond = conds.blackmarket_deals_with_faction_min;
-      // Guard gegen ungültige Condition-Daten
       if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
         return false;
       }
@@ -120,9 +134,7 @@ export class EventEngine {
     if (conds.board_confidence_max && this.state.company.boardConfidence > conds.board_confidence_max) return false;
     if (conds.rival_exists && this.state.npcs.filter(n => n.ambition > 70 && n.loyalty < 45).length === 0) return false;
 
-    // story_tag_exists (Guard + Prüfung)
     if (conds.story_tag_exists != null) {
-      // Guard: nur Strings/Tags sinnvoll prüfen
       if (typeof conds.story_tag_exists !== 'string' || conds.story_tag_exists.length === 0) {
         return false;
       }
@@ -135,8 +147,11 @@ export class EventEngine {
   }
 
   executeEvent(eventId, optionId) {
-    const ev = this.eventRegistry.getById(eventId);
-    if (!ev) throw new Error('Event not found');
+    let ev = this.eventRegistry.getById(eventId);
+    if (!ev) {
+      ev = this.state.activeEvents.find(e => e.id === eventId);
+    }
+    if (!ev) throw new Error('Event not found: ' + eventId);
 
     const opt = ev.options.find(o => o.id === optionId);
     if (!opt) throw new Error('Option not found');
