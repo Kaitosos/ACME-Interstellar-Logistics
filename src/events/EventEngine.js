@@ -32,10 +32,10 @@ export class EventEngine {
       generate: (state, rng) => {
         if (!state.blackmarketMetrics?.access) return null;
         const dealValue = Math.floor(rng.next() * 15000) + 5000;
-        // Deterministische, kollisionsarme ID (rng-basiert)
+        // Deterministische, kollisionsarme ID mit Prefix (Issue #90)
         const idSuffix = Math.floor(rng.next() * 1000000);
         return {
-          id: `bm_deal_${idSuffix}`,
+          id: `generated_bm_deal_${idSuffix}`,
           title: 'Dynamischer Schwarzmarkt-Deal',
           flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
           options: [
@@ -60,6 +60,9 @@ export class EventEngine {
   }
 
   checkTriggers() {
+    // Vor neuem Generate: Alte generierte Events bereinigen (Leak-Prevention, Issue #90)
+    this.eventRegistry.clearGeneratedEvents();
+
     const active = [];
 
     const relevantPlanetIds = new Set();
@@ -128,7 +131,6 @@ export class EventEngine {
   }
 
   _evaluateCondition(conds = {}) {
-    // ... (unverändert, bestehende Logik)
     if (conds.blackmarket_deals_with_faction_min) {
       const cond = conds.blackmarket_deals_with_faction_min;
       if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
@@ -211,7 +213,7 @@ export class EventEngine {
 
     this.eventBus.emit('event:executed', { eventId, optionId, result });
 
-    // WICHTIG: Cleanup für generierte Events (Issue #90) – verhindert Duplikate/Leaks
+    // Registry zuerst (Single Source of Truth), dann state (Issue #90 Cleanup)
     this.eventRegistry.removeEvent(eventId);
     this.state.activeEvents = this.state.activeEvents.filter(e => e.id !== eventId);
 
