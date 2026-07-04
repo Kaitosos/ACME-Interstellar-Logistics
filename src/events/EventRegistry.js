@@ -64,6 +64,23 @@ export class EventRegistry {
   }
 
   /**
+   * Entfernt alle generierten Events (Lifecycle-Cleanup für dynamische Events, Issue #90).
+   * Nutzt isGenerated-Flag für symmetrisches Management.
+   */
+  clearGeneratedEvents() {
+    const toRemove = [];
+    for (const [id, ev] of this._byId) {
+      if (ev.isGenerated) {
+        toRemove.push(id);
+      }
+    }
+    for (const id of toRemove) {
+      this.removeEvent(id);
+    }
+    return toRemove.length;
+  }
+
+  /**
    * Gibt das vollständige Event-Objekt für eine gegebene ID zurück (O(1)).
    * @param {string|number} id
    * @returns {Object|undefined}
