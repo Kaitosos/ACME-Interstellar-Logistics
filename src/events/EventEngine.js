@@ -112,19 +112,27 @@ export class EventEngine {
 
   /**
    * Holt Kandidaten-Events performant (Issue #89).
+   * ID-only Pipeline (Issue #93): Sets von IDs bis zur finalen Objekt-Auflösung → minimale Allokationen.
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
     const candidateIds = new Set(registry.getAllIds());
-    registry.getRivalEvents().forEach(ev => candidateIds.add(ev.id));
+
+    // Rivals + Story-Tags direkt als IDs (keine unnötigen vollen Objekte/Arrays in Schleifen)
+    for (const ev of registry.getRivalEvents()) {
+      candidateIds.add(ev.id);
+    }
 
     const storyTags = this.state.storyTags || [];
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
-        registry.getEventsWithStoryTag(tag).forEach(ev => candidateIds.add(ev.id));
+        for (const ev of registry.getEventsWithStoryTag(tag)) {
+          candidateIds.add(ev.id);
+        }
       }
     }
 
+    // Späte, minimale Auflösung zu Objekten nur für finale Kandidaten
     return Array.from(candidateIds)
       .map(id => registry.getById(id))
       .filter(Boolean);
