@@ -3,7 +3,7 @@
  * Nutzt interne Map für echten O(1)-Lookup + gecachtes Array für getAll().
  * Teil der Event-Skalierbarkeits-Roadmap (Phase 1, Issue #75).
  * Erweitert um dedizierte Indizes für Fix #2 (Issue #84).
- * Vollständige Condition-Indizes für Polishing #4 (Issue #96).
+ * Vollständige Condition-Indizes für Polishing #4 (Issue #96) mit DRY-Helper.
  */
 export class EventRegistry {
   constructor() {
@@ -221,6 +221,31 @@ export class EventRegistry {
   }
 
   /**
+   * Privater Helper zur Vermeidung von Duplikation bei Threshold-Indizes (Issue #96 Review).
+   * Sammelt Events, deren Threshold <= current (oder >= bei Max-Thresholds) erfüllbar ist.
+   * @private
+   * @param {Map<number, Set<string|number>>} thresholdMap
+   * @param {number} currentValue
+   * @param {boolean} isMaxThreshold
+   * @returns {Array<Object>}
+   */
+  _getEventsByThreshold(thresholdMap, currentValue, isMaxThreshold = false) {
+    const result = [];
+    for (const [threshold, ids] of thresholdMap) {
+      const matches = isMaxThreshold
+        ? (threshold >= currentValue)
+        : (threshold <= currentValue);
+      if (matches) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
    * Gibt Events zurück, die eine bestimmte Faction-Min-Deals-Bedingung haben.
    * @param {string} factionId
    * @param {number} minDeals
@@ -263,91 +288,36 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren blackmarket_rounds_consecutive_min <= current erfüllbar ist.
-   * @param {number} current
-   * @returns {Array<Object>}
    */
   getEventsByBlackmarketRoundsMin(current) {
-    const result = [];
-    for (const [minVal, ids] of this._byBlackmarketRoundsMin) {
-      if (minVal <= current) {
-        for (const id of ids) {
-          const ev = this.getById(id);
-          if (ev) result.push(ev);
-        }
-      }
-    }
-    return result;
+    return this._getEventsByThreshold(this._byBlackmarketRoundsMin, current);
   }
 
   /**
    * Gibt Events zurück, deren audit_risk_min <= current erfüllbar ist.
-   * @param {number} current
-   * @returns {Array<Object>}
    */
   getEventsByAuditRiskMin(current) {
-    const result = [];
-    for (const [minVal, ids] of this._byAuditRiskMin) {
-      if (minVal <= current) {
-        for (const id of ids) {
-          const ev = this.getById(id);
-          if (ev) result.push(ev);
-        }
-      }
-    }
-    return result;
+    return this._getEventsByThreshold(this._byAuditRiskMin, current);
   }
 
   /**
    * Gibt Events zurück, deren active_affairs_count_min <= current erfüllbar ist.
-   * @param {number} current
-   * @returns {Array<Object>}
    */
   getEventsByActiveAffairsMin(current) {
-    const result = [];
-    for (const [minVal, ids] of this._byActiveAffairsMin) {
-      if (minVal <= current) {
-        for (const id of ids) {
-          const ev = this.getById(id);
-          if (ev) result.push(ev);
-        }
-      }
-    }
-    return result;
+    return this._getEventsByThreshold(this._byActiveAffairsMin, current);
   }
 
   /**
    * Gibt Events zurück, deren corruption_score_min <= current erfüllbar ist.
-   * @param {number} current
-   * @returns {Array<Object>}
    */
   getEventsByCorruptionScoreMin(current) {
-    const result = [];
-    for (const [minVal, ids] of this._byCorruptionScoreMin) {
-      if (minVal <= current) {
-        for (const id of ids) {
-          const ev = this.getById(id);
-          if (ev) result.push(ev);
-        }
-      }
-    }
-    return result;
+    return this._getEventsByThreshold(this._byCorruptionScoreMin, current);
   }
 
   /**
    * Gibt Events zurück, deren board_confidence_max >= current erfüllbar ist.
-   * @param {number} current
-   * @returns {Array<Object>}
    */
   getEventsByBoardConfidenceMax(current) {
-    const result = [];
-    for (const [maxVal, ids] of this._byBoardConfidenceMax) {
-      if (maxVal >= current) {
-        for (const id of ids) {
-          const ev = this.getById(id);
-          if (ev) result.push(ev);
-        }
-      }
-    }
-    return result;
+    return this._getEventsByThreshold(this._byBoardConfidenceMax, current, true);
   }
 }
