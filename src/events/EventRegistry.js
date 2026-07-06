@@ -3,15 +3,22 @@
  * Nutzt interne Map für echten O(1)-Lookup + gecachtes Array für getAll().
  * Teil der Event-Skalierbarkeits-Roadmap (Phase 1, Issue #75).
  * Erweitert um dedizierte Indizes für Fix #2 (Issue #84).
+ * Vollständige Condition-Indizes für Polishing #4 (Issue #96).
  */
 export class EventRegistry {
   constructor() {
     this._byId = new Map();
-    // Dedizierte Indizes für häufige Conditions (Issue #84) – minimale Ergänzung
+    // Dedizierte Indizes für häufige Conditions (Issue #84 + #96) – minimale Ergänzung
     this._byFactionMinDeals = new Map(); // factionId -> Set<eventId>
     this._byStoryTag = new Map();       // tag -> Set<eventId>
     this._rivalEvents = new Set();      // eventIds mit rival_exists
     this._generatedEventIds = new Set(); // Dedizierter Index für effizientes Cleanup generierter Events (Issue #95)
+    this._byPlanetId = new Map();                 // planetId -> Set<eventId>
+    this._byBlackmarketRoundsMin = new Map();     // minValue -> Set<eventId>
+    this._byAuditRiskMin = new Map();             // minValue -> Set<eventId>
+    this._byActiveAffairsMin = new Map();         // minValue -> Set<eventId>
+    this._byCorruptionScoreMin = new Map();       // minValue -> Set<eventId>
+    this._byBoardConfidenceMax = new Map();       // maxValue -> Set<eventId>
     this._cachedAll = null; // Lazy-Cache für getAll() – wird bei Mutatoren invalidiert
     this._cachedIds = null; // Separater Cache für IDs (Issue #89 Performance-Fix)
   }
@@ -116,13 +123,19 @@ export class EventRegistry {
     return this._cachedIds;
   }
 
-  // ==================== Neue dedizierte Indizes (Issue #84) ====================
+  // ==================== Neue dedizierte Indizes (Issue #84 + #96) ====================
 
   /** @private */
   _resetIndexes() {
     this._byFactionMinDeals.clear();
     this._byStoryTag.clear();
     this._rivalEvents.clear();
+    this._byPlanetId.clear();
+    this._byBlackmarketRoundsMin.clear();
+    this._byAuditRiskMin.clear();
+    this._byActiveAffairsMin.clear();
+    this._byCorruptionScoreMin.clear();
+    this._byBoardConfidenceMax.clear();
     this._generatedEventIds.clear();
   }
 
@@ -148,6 +161,48 @@ export class EventRegistry {
     if (conds.rival_exists) {
       this._rivalEvents.add(event.id);
     }
+
+    // planet_id (für Kandidaten-Sammlung ohne Full-Scan)
+    if (conds.planet_id) {
+      const pid = conds.planet_id;
+      if (!this._byPlanetId.has(pid)) this._byPlanetId.set(pid, new Set());
+      this._byPlanetId.get(pid).add(event.id);
+    }
+
+    // blackmarket_rounds_consecutive_min
+    if (typeof conds.blackmarket_rounds_consecutive_min === 'number') {
+      const val = conds.blackmarket_rounds_consecutive_min;
+      if (!this._byBlackmarketRoundsMin.has(val)) this._byBlackmarketRoundsMin.set(val, new Set());
+      this._byBlackmarketRoundsMin.get(val).add(event.id);
+    }
+
+    // audit_risk_min
+    if (typeof conds.audit_risk_min === 'number') {
+      const val = conds.audit_risk_min;
+      if (!this._byAuditRiskMin.has(val)) this._byAuditRiskMin.set(val, new Set());
+      this._byAuditRiskMin.get(val).add(event.id);
+    }
+
+    // active_affairs_count_min
+    if (typeof conds.active_affairs_count_min === 'number') {
+      const val = conds.active_affairs_count_min;
+      if (!this._byActiveAffairsMin.has(val)) this._byActiveAffairsMin.set(val, new Set());
+      this._byActiveAffairsMin.get(val).add(event.id);
+    }
+
+    // corruption_score_min
+    if (typeof conds.corruption_score_min === 'number') {
+      const val = conds.corruption_score_min;
+      if (!this._byCorruptionScoreMin.has(val)) this._byCorruptionScoreMin.set(val, new Set());
+      this._byCorruptionScoreMin.get(val).add(event.id);
+    }
+
+    // board_confidence_max
+    if (typeof conds.board_confidence_max === 'number') {
+      const val = conds.board_confidence_max;
+      if (!this._byBoardConfidenceMax.has(val)) this._byBoardConfidenceMax.set(val, new Set());
+      this._byBoardConfidenceMax.get(val).add(event.id);
+    }
   }
 
   /** @private */
@@ -156,6 +211,12 @@ export class EventRegistry {
     for (const set of this._byFactionMinDeals.values()) set.delete(id);
     for (const set of this._byStoryTag.values()) set.delete(id);
     this._rivalEvents.delete(id);
+    for (const set of this._byPlanetId.values()) set.delete(id);
+    for (const set of this._byBlackmarketRoundsMin.values()) set.delete(id);
+    for (const set of this._byAuditRiskMin.values()) set.delete(id);
+    for (const set of this._byActiveAffairsMin.values()) set.delete(id);
+    for (const set of this._byCorruptionScoreMin.values()) set.delete(id);
+    for (const set of this._byBoardConfidenceMax.values()) set.delete(id);
     // _generatedEventIds already handled in removeEvent
   }
 
@@ -188,5 +249,105 @@ export class EventRegistry {
    */
   getRivalEvents() {
     return Array.from(this._rivalEvents).map(id => this.getById(id)).filter(Boolean);
+  }
+
+  /**
+   * Gibt Events mit planet_id-Condition zurück.
+   * @param {string} planetId
+   * @returns {Array<Object>}
+   */
+  getEventsByPlanetId(planetId) {
+    const eventIds = this._byPlanetId.get(planetId) || new Set();
+    return Array.from(eventIds).map(id => this.getById(id)).filter(Boolean);
+  }
+
+  /**
+   * Gibt Events zurück, deren blackmarket_rounds_consecutive_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
+   */
+  getEventsByBlackmarketRoundsMin(current) {
+    const result = [];
+    for (const [minVal, ids] of this._byBlackmarketRoundsMin) {
+      if (minVal <= current) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Gibt Events zurück, deren audit_risk_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
+   */
+  getEventsByAuditRiskMin(current) {
+    const result = [];
+    for (const [minVal, ids] of this._byAuditRiskMin) {
+      if (minVal <= current) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Gibt Events zurück, deren active_affairs_count_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
+   */
+  getEventsByActiveAffairsMin(current) {
+    const result = [];
+    for (const [minVal, ids] of this._byActiveAffairsMin) {
+      if (minVal <= current) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Gibt Events zurück, deren corruption_score_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
+   */
+  getEventsByCorruptionScoreMin(current) {
+    const result = [];
+    for (const [minVal, ids] of this._byCorruptionScoreMin) {
+      if (minVal <= current) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Gibt Events zurück, deren board_confidence_max >= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
+   */
+  getEventsByBoardConfidenceMax(current) {
+    const result = [];
+    for (const [maxVal, ids] of this._byBoardConfidenceMax) {
+      if (maxVal >= current) {
+        for (const id of ids) {
+          const ev = this.getById(id);
+          if (ev) result.push(ev);
+        }
+      }
+    }
+    return result;
   }
 }
