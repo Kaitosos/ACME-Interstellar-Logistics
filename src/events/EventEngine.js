@@ -59,7 +59,7 @@ export class EventEngine {
         return {
           id: `generated_bm_deal_${idSuffix}`,
           title: 'Dynamischer Schwarzmarkt-Deal',
-          flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
+          flavorText: `Ein Kontakt bietet seltane Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
           options: [
             {
               id: 'accept',
@@ -154,26 +154,24 @@ export class EventEngine {
   checkTriggers() {
     this.eventRegistry.clearGeneratedEvents();
 
+    const relevantPlanetIds = this._collectRelevantPlanetIds();
+
+    const collector = this.candidateCollector;
+    collector.reset();
+    collector.addFromPlanetIds(relevantPlanetIds);
+    collector.addFromRivals();
+    collector.addFromStoryTags();
+    collector.addFromThresholds();
+
+    const candidates = collector.getUniqueEvents();
+
     const active = [];
-
-    const relevantPlanetIds = new Set();
-    if (this.state.tradeRoutes?.length) {
-      for (const route of this.state.tradeRoutes) {
-        if (route.from) relevantPlanetIds.add(route.from);
-        if (route.targetId) relevantPlanetIds.add(route.targetId);
-      }
-    }
-
-    const candidates = this._getIndexedCandidates(relevantPlanetIds);
-
     for (const ev of candidates) {
       const conds = ev.trigger_conditions || {};
       if (conds.planet_id && !relevantPlanetIds.has(conds.planet_id)) {
         continue;
       }
-
-      const conditionsMet = this._evaluateCondition(conds);
-      if (conditionsMet) {
+      if (this._evaluateCondition(conds)) {
         active.push({
           id: ev.id,
           title: ev.title,
@@ -199,11 +197,30 @@ export class EventEngine {
     return this.state.activeEvents;
   }
 
+  /**
+   * Hilfsfunktion zum Sammeln relevanter Planet-IDs aus TradeRoutes.
+   * @private
+   */
+  _collectRelevantPlanetIds() {
+    const relevantPlanetIds = new Set();
+    if (this.state.tradeRoutes?.length) {
+      for (const route of this.state.tradeRoutes) {
+        if (route.from) relevantPlanetIds.add(route.from);
+        if (route.targetId) relevantPlanetIds.add(route.targetId);
+      }
+    }
+    return relevantPlanetIds;
+    }
+
   _getIndexedCandidates(relevantPlanetIds) {
-    // Delegiert vollständig an CandidateCollector (Issue #103).
-    // Drastisch vereinfacht: Keine temporären Sets/Loops mehr im Engine.
-    // Alle Index-Logik zentral in CandidateCollector für bessere Wartbarkeit.
-    return this.candidateCollector.getIndexedCandidates(relevantPlanetIds);
+    // Legacy-Wrapper für Rückwärtskompatibilität (Tests etc.)
+    const collector = this.candidateCollector;
+    collector.reset();
+    collector.addFromPlanetIds(relevantPlanetIds);
+    collector.addFromRivals();
+    collector.addFromStoryTags();
+    collector.addFromThresholds();
+    return collector.getUniqueEvents();
   }
 
   _evaluateCondition(conds = {}) {
