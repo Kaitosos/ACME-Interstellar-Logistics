@@ -265,6 +265,8 @@ export class EventEngine {
   }
 
   _evaluateCondition(conds = {}) {
+    // Defensive Zugriffe (Issue #96 PR-Review) – identisch zu _getIndexedCandidates
+    // Verhindert Runtime-Crash bei partialem State (Init, Tests, zukünftige Änderungen)
     if (conds.blackmarket_deals_with_faction_min) {
       const cond = conds.blackmarket_deals_with_faction_min;
       if (!cond || cond.faction_id == null || typeof cond.value !== 'number') {
@@ -274,13 +276,28 @@ export class EventEngine {
       if (deals < cond.value) return false;
     }
 
-    if (conds.blackmarket_rounds_consecutive_min && this.state.blackmarketMetrics.consecutiveDeals < conds.blackmarket_rounds_consecutive_min) {
-      return false;
+    if (conds.blackmarket_rounds_consecutive_min) {
+      const consecutive = this.state.blackmarketMetrics?.consecutiveDeals ?? 0;
+      if (consecutive < conds.blackmarket_rounds_consecutive_min) return false;
     }
-    if (conds.audit_risk_min && (this.state.company.auditRisk || 10) < conds.audit_risk_min) return false;
-    if (conds.active_affairs_count_min && this.state.getActiveAffairsCount() < conds.active_affairs_count_min) return false;
-    if (conds.corruption_score_min && this.state.player.corruptionScore < conds.corruption_score_min) return false;
-    if (conds.board_confidence_max && this.state.company.boardConfidence > conds.board_confidence_max) return false;
+    if (conds.audit_risk_min) {
+      const audit = this.state.company?.auditRisk ?? 10;
+      if (audit < conds.audit_risk_min) return false;
+    }
+    if (conds.active_affairs_count_min) {
+      const count = typeof this.state.getActiveAffairsCount === 'function'
+        ? this.state.getActiveAffairsCount()
+        : 0;
+      if (count < conds.active_affairs_count_min) return false;
+    }
+    if (conds.corruption_score_min) {
+      const corruption = this.state.player?.corruptionScore ?? 0;
+      if (corruption < conds.corruption_score_min) return false;
+    }
+    if (conds.board_confidence_max) {
+      const board = this.state.company?.boardConfidence ?? 0;
+      if (board > conds.board_confidence_max) return false;
+    }
     if (conds.rival_exists && this.state.npcs.filter(n => n.ambition > 70 && n.loyalty < 45).length === 0) return false;
 
     if (conds.story_tag_exists != null) {
