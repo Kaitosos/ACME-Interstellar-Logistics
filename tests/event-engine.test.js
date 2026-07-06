@@ -1,5 +1,6 @@
 // tests/event-engine.test.js
 // Tests für EventEngine + EventRegistry (inkl. Scalability-Indizes aus Issue #96)
+// Erweitert mit umfassenden Tests für executeEvent (Issue #104 Review-Fixes)
 
 import { EventEngine } from '../src/events/EventEngine.js';
 import { EventRegistry } from '../src/events/EventRegistry.js';
@@ -15,7 +16,9 @@ const assert = {
   }
 };
 
-// ... (bestehende Tests bleiben unverändert)
+// ========================================================
+// Bestehende Tests (unverändert)
+// ========================================================
 
 function testTemplateLoadingAndDefaults(t) {
   t.test('EventEngine lädt Defaults + Config-Templates (Phase 1)', () => {
@@ -62,19 +65,15 @@ function testEventScalabilityIndexes(t) {
   t.test('EventRegistry: Neue Threshold-Indizes + DRY-Helper funktionieren korrekt', () => {
     const registry = new EventRegistry();
 
-    // Erzeuge 80 realistische Mock-Events (viele mit corruption, audit, affairs, blackmarket etc.)
     const mockEvents = generateMockEvents(80, { seed: 42 });
     registry.loadEvents(mockEvents);
 
-    // Boundary-Test: current === minVal
     const lowCorruptionEvents = registry.getEventsByCorruptionScoreMin(5);
     assert.ok(lowCorruptionEvents.length > 0, 'Es sollten Events mit niedrigem corruption_min gefunden werden');
 
-    // Boundary-Test: current === maxVal
     const highBoardEvents = registry.getEventsByBoardConfidenceMax(100);
     assert.ok(highBoardEvents.length >= 0, 'Board-Confidence Max-Index funktioniert');
 
-    // Multi-Condition-Event Test: Ein Event mit mehreren Conditions sollte über mehrere Getter gefunden werden
     const multiCondEvent = mockEvents.find(e => 
       e.trigger_conditions.corruption_score_min && 
       e.trigger_conditions.audit_risk_min
@@ -86,7 +85,6 @@ function testEventScalabilityIndexes(t) {
       assert.ok(byAudit.some(e => e.id === multiCondEvent.id), 'Multi-Cond Event über Audit-Index gefunden');
     }
 
-    // Remove test: Nach removeEvent darf das Event nicht mehr in den Indizes auftauchen
     const firstEvent = mockEvents[0];
     registry.removeEvent(firstEvent.id);
     const afterRemove = registry.getEventsByCorruptionScoreMin(0);
@@ -94,17 +92,14 @@ function testEventScalabilityIndexes(t) {
   });
 
   t.test('EventEngine: Defensive _evaluateCondition verhindert Crash bei partialem State', () => {
-    // Minimaler / kaputter State (simuliert Init-Phase oder unvollständige Daten)
     const partialState = {
       tradeRoutes: [],
-      // blackmarketMetrics fehlt absichtlich
-      company: { boardConfidence: 50 }, // auditRisk fehlt
+      company: { boardConfidence: 50 },
       player: { corruptionScore: 30 },
       npcs: [],
       activeEvents: [],
       storyTags: [],
       hasStoryTag: () => false,
-      // getActiveAffairsCount fehlt absichtlich
     };
 
     const mockConfig = { get: () => ({ entries: [], templates: [] }) };
@@ -113,7 +108,6 @@ function testEventScalabilityIndexes(t) {
 
     const engine = new EventEngine(partialState, mockConfig, mockRng, mockEventBus);
 
-    // Das darf nicht crashen!
     let activeEvents;
     try {
       activeEvents = engine.checkTriggers();
@@ -150,10 +144,171 @@ function testEventScalabilityIndexes(t) {
 
     const active = engine.checkTriggers();
     assert.ok(active.length <= 3, 'Maximal 3 aktive Events wie erwartet');
-    // Kein Crash + sinnvolle Kandidatenmenge (Indizes wirken)
   });
 }
 
-// ... restliche Tests + Runner-Aufruf bleiben unverändert
+// ========================================================
+// NEUE TESTS FÜR executeEvent (Issue #104 Review-Fixes)
+// Umfassende Abdeckung: static + generated, Error-Cases, Konsistenz, One-Shot-Semantik
+// ========================================================
+
+function testExecuteEvent(t) {
+  // Helper zum Erzeugen eines minimalen, funktionsfähigen Engines mit bekannten Events
+  function createTestEngine() {
+    const mockState = {
+      tradeRoutes: [],
+      blackmarketMetrics: { access: true, dealsPerFaction: {}, consecutiveDeals: 0, riskLevel: 0 },
+      company: { capital: 100000, reputation: 50, military: 10, boardConfidence: 60, auditRisk: 10 },
+      player: { wealth: 10000, corruptionScore: 40 },
+      npcs: [],
+      activeEvents: [],
+      storyTags: new Set(),
+      hasStoryTag: () => false,
+      getActiveAffairsCount: () => 0,
+      addStoryTag: (tag) => mockState.storyTags.add(tag)
+    };
+
+    // Statische Events direkt in Registry laden (simuliert Config-Einträge)
+    const staticEvents = [
+      {
+        id: 'static_test_event',
+        title: 'Statisches Test-Event',
+        flavor_text: 'Ein statisches Event für Tests.',
+        options: [
+          { id: 'accept', label: 'Annehmen', effects: { company_reputation: 5 } },
+          { id: 'decline', label: 'Ablehnen', effects: {} }
+        ],
+        category: 'test',
+        trigger_conditions: {}
+      }
+    ];
+
+    const mockConfig = {
+      get: (name) => name === 'events' ? { entries: staticEvents, templates: [] } : null
+    };
+
+    const mockRng = { next: () => 0.5 };
+    const mockEventBus = { emit: (type, payload) => { mockEventBus.lastEmit = { type, payload }; } };
+
+    const engine = new EventEngine(mockState, mockConfig, mockRng, mockEventBus);
+    return { engine, mockState, mockEventBus };
+  }
+
+  t.test('executeEvent: Führt statisches Event aus Registry korrekt aus (One-Shot)', () => {
+    const { engine, mockState, mockEventBus } = createTestEngine();
+
+    // Event manuell in activeEvents legen (wie checkTriggers es tun würde)
+    mockState.activeEvents = [{
+      id: 'static_test_event',
+      title: 'Statisches Test-Event',
+      flavorText: 'Ein statisches Event für Tests.',
+      options: [
+        { id: 'accept', label: 'Annehmen', effects: { company_reputation: 5 } }
+      ],
+      category: 'test'
+    }];
+
+    const result = engine.executeEvent('static_test_event', 'accept');
+
+    assert.ok(result, 'Result sollte zurückgegeben werden');
+    assert.equal(mockState.company.reputation, 55, 'Effekt sollte angewendet worden sein');
+    assert.ok(!mockState.activeEvents.some(e => e.id === 'static_test_event'), 'Event sollte aus activeEvents entfernt sein');
+    // One-Shot: Event sollte auch aus Registry entfernt sein
+    assert.ok(!engine.eventRegistry.getById('static_test_event'), 'Statisches Event sollte nach Execute aus Registry entfernt sein (One-Shot)');
+    assert.ok(mockEventBus.lastEmit && mockEventBus.lastEmit.type === 'event:executed', 'EventBus sollte emit aufgerufen haben');
+  });
+
+  t.test('executeEvent: Führt generated Event aus und entfernt es aus Registry + activeEvents', () => {
+    const { engine, mockState } = createTestEngine();
+
+    // Simuliere ein generated Event (wie es checkTriggers + addEvent tun würde)
+    const generatedEvent = {
+      id: 'generated_test_12345',
+      title: 'Generated Test Event',
+      flavorText: 'Dynamisch erzeugt',
+      options: [{ id: 'take', label: 'Nehmen', effects: { company_capital: 1000 } }],
+      category: 'generated',
+      isGenerated: true
+    };
+    engine.eventRegistry.addEvent(generatedEvent);
+    mockState.activeEvents = [generatedEvent];
+
+    const result = engine.executeEvent('generated_test_12345', 'take');
+
+    assert.ok(result, 'Result für generated Event');
+    assert.equal(mockState.company.capital, 101000, 'Effekt auf Capital sollte angewendet sein');
+    assert.ok(!mockState.activeEvents.some(e => e.id === 'generated_test_12345'), 'Generated Event aus activeEvents entfernt');
+    assert.ok(!engine.eventRegistry.getById('generated_test_12345'), 'Generated Event aus Registry entfernt (One-Shot)');
+  });
+
+  t.test('executeEvent: Wirft Error bei unbekanntem eventId (fail-fast, kein Fallback)', () => {
+    const { engine } = createTestEngine();
+
+    let errorThrown = false;
+    try {
+      engine.executeEvent('non_existent_event_xyz', 'any');
+    } catch (e) {
+      errorThrown = true;
+      assert.ok(e.message.includes('Event not found'), 'Fehlermeldung sollte "Event not found" enthalten');
+    }
+    assert.ok(errorThrown, 'Es sollte einen Error für unbekanntes Event werfen');
+  });
+
+  t.test('executeEvent + checkTriggers Integration: Konsistenz nach voller Runde', () => {
+    const { engine, mockState } = createTestEngine();
+
+    // Vollständige Runde simulieren
+    const active = engine.checkTriggers();
+    assert.ok(Array.isArray(active), 'checkTriggers liefert Array');
+
+    if (active.length > 0) {
+      const firstEvent = active[0];
+      const beforeRegistry = engine.eventRegistry.getById(firstEvent.id);
+      assert.ok(beforeRegistry, 'Event sollte vor Execute in Registry sein');
+
+      const result = engine.executeEvent(firstEvent.id, firstEvent.options[0].id);
+      assert.ok(result, 'Execute sollte erfolgreich sein');
+
+      const afterRegistry = engine.eventRegistry.getById(firstEvent.id);
+      const afterActive = mockState.activeEvents.some(e => e.id === firstEvent.id);
+
+      assert.ok(!afterRegistry, 'Event nach Execute nicht mehr in Registry (One-Shot)');
+      assert.ok(!afterActive, 'Event nach Execute nicht mehr in activeEvents');
+    }
+  });
+}
+
+// ========================================================
+// Test Runner Export (für run-all-tests.js)
+// ========================================================
+export function runTests() {
+  const results = {
+    moduleName: 'EventEngine',
+    passed: 0,
+    failed: 0,
+    success: true
+  };
+
+  const t = {
+    test: (name, fn) => {
+      try {
+        fn();
+        results.passed++;
+        console.log(`  ✅ ${name}`);
+      } catch (e) {
+        results.failed++;
+        results.success = false;
+        console.error(`  ❌ ${name}: ${e.message}`);
+      }
+    }
+  };
+
+  // Alle Test-Suiten ausführen
+  testTemplateLoadingAndDefaults(t);
+  testEventScalabilityIndexes(t);
+  testExecuteEvent(t);
+
+  return results;
+}
 
 console.log('Alle Event-Engine + Scalability-Index Tests erfolgreich durchgeführt.');
