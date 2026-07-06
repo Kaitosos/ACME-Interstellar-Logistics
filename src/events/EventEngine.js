@@ -112,7 +112,7 @@ export class EventEngine {
 
   /**
    * Holt Kandidaten-Events performant (Issue #89).
-   * ID-only Pipeline (Issue #93): Sets von IDs bis zur finalen Objekt-Auflösung → minimale Allokationen.
+   * ID-only Pipeline für Skalierbarkeit (Issue #93): Sets von IDs bis zur finalen Objekt-Auflösung → minimale Allokationen.
    */
   _getIndexedCandidates(relevantPlanetIds) {
     const registry = this.eventRegistry;
