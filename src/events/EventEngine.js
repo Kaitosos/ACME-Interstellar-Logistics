@@ -272,10 +272,7 @@ export class EventEngine {
   }
 
   executeEvent(eventId, optionId) {
-    let ev = this.eventRegistry.getById(eventId);
-    if (!ev) {
-      ev = this.state.activeEvents?.find(e => e.id === eventId);
-    }
+    const ev = this.eventRegistry.getById(eventId);
     if (!ev) throw new Error('Event not found: ' + eventId);
 
     const opt = ev.options.find(o => o.id === optionId);
@@ -322,6 +319,10 @@ export class EventEngine {
 
     this.eventBus.emit('event:executed', { eventId, optionId, result });
 
+    // executeEvent entfernt das Event bewusst aus der Registry (One-Shot-Semantik / Consumable).
+    // Sowohl generated als auch statische Events (aus loadEvents() im Constructor) sind nach Ausführung
+    // nicht mehr in der Registry verfügbar und können nicht erneut getriggert werden.
+    // Dies ist beabsichtigt: Events sind verbrauchbar. Der alte Fallback kaschierte dies teilweise.
     this.eventRegistry.removeEvent(eventId);
     this.state.activeEvents = this.state.activeEvents.filter(e => e.id !== eventId);
 
