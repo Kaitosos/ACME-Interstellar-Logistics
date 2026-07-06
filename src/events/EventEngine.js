@@ -4,9 +4,11 @@
  * Performance-Optimiert für Skalierbarkeit (Issue #89).
  * Vollständige EventGenerator-Integration (Issue #90) mit Cleanup.
  * Maximale Nutzung der Condition-Indizes (Issue #96).
+ * CandidateCollector eingeführt + _getIndexedCandidates vereinfacht (Issue #103).
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
+import { CandidateCollector } from './CandidateCollector.js';
 
 export class EventEngine {
   constructor(state, config, rng, eventBus) {
@@ -22,6 +24,7 @@ export class EventEngine {
     }
 
     this.eventGenerator = new EventGenerator(rng);
+    this.candidateCollector = new CandidateCollector(this.eventRegistry, this.state);
     this._loadTemplatesFromConfig();
   }
 
@@ -197,71 +200,10 @@ export class EventEngine {
   }
 
   _getIndexedCandidates(relevantPlanetIds) {
-    const registry = this.eventRegistry;
-    const candidateIds = new Set();
-
-    // Rival, Story, Faction (bestehende Indizes maximal nutzen)
-    for (const ev of registry.getRivalEvents()) {
-      candidateIds.add(ev.id);
-    }
-
-    const storyTags = this.state.storyTags || [];
-    for (const tag of storyTags) {
-      if (typeof tag === 'string') {
-        for (const ev of registry.getEventsWithStoryTag(tag)) {
-          candidateIds.add(ev.id);
-        }
-      }
-    }
-
-    // Faction-Min-Deals (bestehender Index)
-    const dealsPerFaction = this.state.blackmarketMetrics?.dealsPerFaction || {};
-    for (const [fid, deals] of Object.entries(dealsPerFaction)) {
-      if (deals > 0) {
-        for (const ev of registry.getEventsByFactionMinDeals(fid, deals)) {
-          candidateIds.add(ev.id);
-        }
-      }
-    }
-
-    // Neue Condition-Indizes (Issue #96) – nur potenziell passende Events für signifikante Perf-Steigerung
-    const corruptionScore = this.state.player?.corruptionScore ?? 0;
-    for (const ev of registry.getEventsByCorruptionScoreMin(corruptionScore)) {
-      candidateIds.add(ev.id);
-    }
-
-    const auditRisk = this.state.company?.auditRisk ?? 10;
-    for (const ev of registry.getEventsByAuditRiskMin(auditRisk)) {
-      candidateIds.add(ev.id);
-    }
-
-    const boardConfidence = this.state.company?.boardConfidence ?? 0;
-    for (const ev of registry.getEventsByBoardConfidenceMax(boardConfidence)) {
-      candidateIds.add(ev.id);
-    }
-
-    const consecutiveDeals = this.state.blackmarketMetrics?.consecutiveDeals ?? 0;
-    for (const ev of registry.getEventsByBlackmarketRoundsMin(consecutiveDeals)) {
-      candidateIds.add(ev.id);
-    }
-
-    const activeAffairs = typeof this.state.getActiveAffairsCount === 'function'
-      ? this.state.getActiveAffairsCount()
-      : 0;
-    for (const ev of registry.getEventsByActiveAffairsMin(activeAffairs)) {
-      candidateIds.add(ev.id);
-    }
-
-    // Planet-spezifische Events (für Korrektheit bei reinen planet_id-Conditions)
-    for (const pid of relevantPlanetIds) {
-      for (const ev of registry.getEventsByPlanetId(pid)) {
-        candidateIds.add(ev.id);
-      }
-    }
-
-    return Array.from(candidateIds)
-      .map(id => registry.getById(id))
-      .filter(Boolean);
+    // Delegiert vollständig an CandidateCollector (Issue #103).
+    // Drastisch vereinfacht: Keine temporären Sets/Loops mehr im Engine.
+    // Alle Index-Logik zentral in CandidateCollector für bessere Wartbarkeit.
+    return this.candidateCollector.getIndexedCandidates(relevantPlanetIds);
   }
 
   _evaluateCondition(conds = {}) {
