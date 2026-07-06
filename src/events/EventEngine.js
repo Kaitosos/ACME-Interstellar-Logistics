@@ -272,10 +272,7 @@ export class EventEngine {
   }
 
   executeEvent(eventId, optionId) {
-    let ev = this.eventRegistry.getById(eventId);
-    if (!ev) {
-      ev = this.state.activeEvents?.find(e => e.id === eventId);
-    }
+    const ev = this.eventRegistry.getById(eventId);
     if (!ev) throw new Error('Event not found: ' + eventId);
 
     const opt = ev.options.find(o => o.id === optionId);
