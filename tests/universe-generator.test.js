@@ -1,15 +1,29 @@
 // tests/universe-generator.test.js - Regression-Test für Issue #97 (leere Starmap verhindern)
 import { UniverseGenerator } from '../src/universe/UniverseGenerator.js';
 import { SeededRNG } from '../src/core/SeededRNG.js';
-import { ConfigLoader } from '../src/config/ConfigLoader.js';
 import { createTestRunner } from './test-helpers.js';
 
 const { test, summary } = createTestRunner('UniverseGenerator');
 
+// Vollständiger Mock-Planet (alle relevanten Felder explizit)
+const mockPlanetType = {
+  id: 'test1',
+  name: 'TestPlanet',
+  description: 'Test world',
+  government_type: 'corp',
+  base_influence: 50,
+  base_market_size: 60,
+  corruption_level: 20,
+  stability: 70,
+  tax_rate: 0.12,
+  has_blackmarket: false,
+  flavor_text: {}
+};
+
 // Mock minimal config (passend zu ConfigRegistry API)
 const mockConfig = {
   get(name) {
-    if (name === 'planet_types') return { entries: [{id: 'test1', name: 'TestPlanet', description: '', government_type: 'corp', base_influence: 50, ...}] };
+    if (name === 'planet_types') return { entries: [mockPlanetType] };
     if (name === 'factions') return { entries: [] };
     if (name === 'government_types') return { entries: [] };
     if (name === 'balance') return { universe_generation: { planet_count_min: 3, planet_count_max: 5 } };
