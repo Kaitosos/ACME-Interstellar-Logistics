@@ -59,7 +59,7 @@ export class EventEngine {
         return {
           id: `generated_bm_deal_${idSuffix}`,
           title: 'Dynamischer Schwarzmarkt-Deal',
-          flavorText: `Ein Kontakt bietet seltane Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
+          flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
           options: [
             {
               id: 'accept',
@@ -113,7 +113,7 @@ export class EventEngine {
           options: [{
             id: 'concede',
             label: 'Zugestehen',
-            effects: { board_confidence: -5, company_reputation: 2 }
+          effects: { board_confidence: -5, company_reputation: 2 }
           }],
           category: 'internal_politics',
           isGenerated: true
