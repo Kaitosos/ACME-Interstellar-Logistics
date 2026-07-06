@@ -1,0 +1,33 @@
+{
+  "_schema": "event_templates",
+  "_description": "Configurable procedural event templates (Issue #94). Generate functions defined in code, params here.",
+  "templates": [
+    {
+      "id": "blackmarket_dynamic_deal",
+      "category": "blackmarket",
+      "params": {
+        "minValue": 5000,
+        "maxValue": 15000
+      }
+    },
+    {
+      "id": "story_tag_opportunity",
+      "category": "story",
+      "params": {
+        "requiredTag": "yakuza_warning_ignored"
+      }
+    },
+    {
+      "id": "rival_pressure_event",
+      "category": "internal_politics",
+      "params": {}
+    },
+    {
+      "id": "corruption_escalation",
+      "category": "personal",
+      "params": {
+        "corruptionThreshold": 30
+      }
+    }
+  ]
+}
