@@ -11,6 +11,7 @@ export class EventRegistry {
     this._byFactionMinDeals = new Map(); // factionId -> Set<eventId>
     this._byStoryTag = new Map();       // tag -> Set<eventId>
     this._rivalEvents = new Set();      // eventIds mit rival_exists
+    this._generatedEventIds = new Set(); // Dedizierter Index für effizientes Cleanup generierter Events (Issue #95)
     this._cachedAll = null; // Lazy-Cache für getAll() – wird bei Mutatoren invalidiert
     this._cachedIds = null; // Separater Cache für IDs (Issue #89 Performance-Fix)
   }
@@ -26,6 +27,7 @@ export class EventRegistry {
     for (const event of eventsArray) {
       if (event?.id) {
         this._byId.set(event.id, event);
+        if (event.isGenerated === true) this._generatedEventIds.add(event.id); // Robuste Prüfung (Nitpick #1)
         this._indexEvent(event);
       }
     }
@@ -41,6 +43,7 @@ export class EventRegistry {
   addEvent(event) {
     if (event?.id) {
       this._byId.set(event.id, event);
+      if (event.isGenerated === true) this._generatedEventIds.add(event.id); // Robuste Prüfung (Nitpick #1)
       this._indexEvent(event);
       this._cachedAll = null;
       this._cachedIds = null;
@@ -56,6 +59,7 @@ export class EventRegistry {
   removeEvent(id) {
     const existed = this._byId.delete(id);
     if (existed) {
+      this._generatedEventIds.delete(id);
       this._removeFromIndexes(id);
       this._cachedAll = null;
       this._cachedIds = null;
@@ -64,20 +68,18 @@ export class EventRegistry {
   }
 
   /**
-   * Entfernt alle generierten Events (Lifecycle-Cleanup für dynamische Events, Issue #90).
-   * Nutzt isGenerated-Flag für symmetrisches Management.
+   * Entfernt alle generierten Events effizient (O(k) statt O(n) – Issue #95).
+   * Nutzt dedizierten Index, vermeidet vollständigen Scan.
+   * Keine Memory-Leaks durch symmetrische Index-Pflege.
+   * Gibt die Anzahl der Events zurück, die *vor* dem Cleanup im Index waren (Nitpick #2).
    */
   clearGeneratedEvents() {
-    const toRemove = [];
-    for (const [id, ev] of this._byId) {
-      if (ev.isGenerated) {
-        toRemove.push(id);
-      }
-    }
-    for (const id of toRemove) {
+    const count = this._generatedEventIds.size;
+    // Copy to safely iterate while removing
+    for (const id of [...this._generatedEventIds]) {
       this.removeEvent(id);
     }
-    return toRemove.length;
+    return count;
   }
 
   /**
@@ -121,6 +123,7 @@ export class EventRegistry {
     this._byFactionMinDeals.clear();
     this._byStoryTag.clear();
     this._rivalEvents.clear();
+    this._generatedEventIds.clear();
   }
 
   /** @private */
@@ -153,6 +156,7 @@ export class EventRegistry {
     for (const set of this._byFactionMinDeals.values()) set.delete(id);
     for (const set of this._byStoryTag.values()) set.delete(id);
     this._rivalEvents.delete(id);
+    // _generatedEventIds already handled in removeEvent
   }
 
   /**
