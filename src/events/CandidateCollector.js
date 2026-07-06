@@ -1,112 +1,122 @@
 /**
  * CandidateCollector – Zentrale, performante Sammlung von Event-Kandidaten.
- * ID-only Pipeline, zentrale Index-Nutzung, minimale Allokationen.
+ * ID-only Pipeline + Collector-Pattern (addFrom* + getUnique*).
  * Ersetzt die komplexe Logik aus _getIndexedCandidates() (Issue #103).
- * Klare, deskriptive Methoden für sofortige Verständlichkeit.
+ *
+ * API orientiert sich an den Akzeptanzkriterien von #103:
+ *   addFromPlanetIds, addFromRivals, addFromStoryTags, addFromThresholds,
+ *   getUniqueEventIds(), getUniqueEvents()
+ *
+ * Interne Implementierung nutzt private _add*-Helfer für extreme Lesbarkeit.
+ * Future-proof mit isDirty() / _lastStateHash Placeholder.
  */
 export class CandidateCollector {
   constructor(eventRegistry, state) {
     this.registry = eventRegistry;
     this.state = state;
-    // Placeholder für zukünftige Cache-Invalidierung (z.B. Timestamp oder dirty-Flag)
+    this._candidateIds = new Set();
     this._lastStateHash = null;
   }
 
   /**
-   * Sammelt einzigartige Event-IDs basierend auf aktuellem State und relevanten Planeten.
-   * Delegiert an dedizierte Registry-Indizes für maximale Performance.
-   * @param {Set<string>} relevantPlanetIds
-   * @returns {Array<Object>} Events (dedupliziert, gefiltert)
+   * Setzt den Collector zurück (für Wiederverwendung in checkTriggers).
    */
-  getIndexedCandidates(relevantPlanetIds) {
-    const candidateIds = new Set();
-
-    this._addFromRivals(candidateIds);
-    this._addFromStoryTags(candidateIds);
-    this._addFromFactionDeals(candidateIds);
-    this._addFromThresholds(candidateIds);
-    this._addFromPlanets(candidateIds, relevantPlanetIds);
-
-    return Array.from(candidateIds)
-      .map(id => this.registry.getById(id))
-      .filter(Boolean);
+  reset() {
+    this._candidateIds.clear();
   }
 
-  /** @private */
-  _addFromRivals(candidateIds) {
-    for (const ev of this.registry.getRivalEvents()) {
-      candidateIds.add(ev.id);
+  /**
+   * Fügt Events aus planet-spezifischen Indizes hinzu.
+   * @param {Set<string>|string[]} planetIds
+   */
+  addFromPlanetIds(planetIds) {
+    const ids = planetIds instanceof Set ? planetIds : new Set(planetIds || []);
+    for (const pid of ids) {
+      for (const ev of this.registry.getEventsByPlanetId(pid)) {
+        this._candidateIds.add(ev.id);
+      }
     }
   }
 
-  /** @private */
-  _addFromStoryTags(candidateIds) {
+  /**
+   * Fügt alle Rival-Events hinzu.
+   */
+  addFromRivals() {
+    for (const ev of this.registry.getRivalEvents()) {
+      this._candidateIds.add(ev.id);
+    }
+  }
+
+  /**
+   * Fügt Events für alle aktuellen Story-Tags hinzu.
+   */
+  addFromStoryTags() {
     const storyTags = this.state.storyTags || [];
     for (const tag of storyTags) {
       if (typeof tag === 'string') {
         for (const ev of this.registry.getEventsWithStoryTag(tag)) {
-          candidateIds.add(ev.id);
+          this._candidateIds.add(ev.id);
         }
       }
     }
   }
 
-  /** @private */
-  _addFromFactionDeals(candidateIds) {
-    const dealsPerFaction = this.state.blackmarketMetrics?.dealsPerFaction || {};
-    for (const [fid, deals] of Object.entries(dealsPerFaction)) {
-      if (deals > 0) {
-        for (const ev of this.registry.getEventsByFactionMinDeals(fid, deals)) {
-          candidateIds.add(ev.id);
-        }
-      }
-    }
-  }
-
-  /** @private */
-  _addFromThresholds(candidateIds) {
+  /**
+   * Fügt Events aus allen Threshold-Indizes hinzu (corruption, audit, board, blackmarket, affairs).
+   */
+  addFromThresholds() {
     const corruptionScore = this.state.player?.corruptionScore ?? 0;
     for (const ev of this.registry.getEventsByCorruptionScoreMin(corruptionScore)) {
-      candidateIds.add(ev.id);
+      this._candidateIds.add(ev.id);
     }
 
     const auditRisk = this.state.company?.auditRisk ?? 10;
     for (const ev of this.registry.getEventsByAuditRiskMin(auditRisk)) {
-      candidateIds.add(ev.id);
+      this._candidateIds.add(ev.id);
     }
 
     const boardConfidence = this.state.company?.boardConfidence ?? 0;
     for (const ev of this.registry.getEventsByBoardConfidenceMax(boardConfidence)) {
-      candidateIds.add(ev.id);
+      this._candidateIds.add(ev.id);
     }
 
     const consecutiveDeals = this.state.blackmarketMetrics?.consecutiveDeals ?? 0;
     for (const ev of this.registry.getEventsByBlackmarketRoundsMin(consecutiveDeals)) {
-      candidateIds.add(ev.id);
+      this._candidateIds.add(ev.id);
     }
 
     const activeAffairs = typeof this.state.getActiveAffairsCount === 'function'
       ? this.state.getActiveAffairsCount()
       : 0;
     for (const ev of this.registry.getEventsByActiveAffairsMin(activeAffairs)) {
-      candidateIds.add(ev.id);
-    }
-  }
-
-  /** @private */
-  _addFromPlanets(candidateIds, relevantPlanetIds) {
-    for (const pid of relevantPlanetIds) {
-      for (const ev of this.registry.getEventsByPlanetId(pid)) {
-        candidateIds.add(ev.id);
-      }
+      this._candidateIds.add(ev.id);
     }
   }
 
   /**
+   * Gibt alle gesammelten eindeutigen Event-IDs zurück.
+   * @returns {string[]}
+   */
+  getUniqueEventIds() {
+    return Array.from(this._candidateIds);
+  }
+
+  /**
+   * Gibt alle gesammelten eindeutigen Events zurück (mit Objekten).
+   * @returns {Array<Object>}
+   */
+  getUniqueEvents() {
+    return Array.from(this._candidateIds)
+      .map(id => this.registry.getById(id))
+      .filter(Boolean);
+  }
+
+  /**
    * Einfache Dirty-Check (kann später mit Hash/Timestamp erweitert werden).
-   * @returns {boolean}
+   * Für Issue #103 zunächst immer true, mit klarem Placeholder.
    */
   isDirty() {
-    return true; // Zunächst immer frisch (minimaler Scope für #103)
+    // TODO: Implementiere echten State-Hash-Vergleich für echte Invalidierung
+    return true;
   }
 }
