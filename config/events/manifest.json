@@ -1,6 +1,9 @@
 {
-  "description": "List of event definition files for ACME Interstellar Logistics. Manifest is now required for dynamic event loading.",
+  "description": "List of event definition files + templates for ACME Interstellar Logistics.",
   "files": [
     "core/global_events.json"
+  ],
+  "templates": [
+    "core/templates.json"
   ]
 }
