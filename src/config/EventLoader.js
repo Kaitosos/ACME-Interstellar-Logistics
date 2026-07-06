@@ -1,8 +1,7 @@
 /**
- * EventLoader - Lädt Events ausschließlich über das mandatory manifest.json
+ * EventLoader - Lädt Events + Templates über mandatory manifest.json
  * aus config/events/ (inkl. Subfolders).
- * Jede Datei kann sein: einzelnes Event-Objekt, Array oder { entries: [...] }.
- * Kein Fallback mehr auf die alte config/events.json (Manifest ist jetzt Pflicht).
+ * Templates werden separat für EventGenerator bereitgestellt (Issue #94).
  */
 export class EventLoader {
   static async loadEvents(basePath = './config/') {
@@ -13,19 +12,17 @@ export class EventLoader {
       const manifestRes = await fetch(manifestPath);
       if (!manifestRes.ok) {
         console.error(`EventLoader: Manifest nicht gefunden unter ${manifestPath}. Manifest ist jetzt verpflichtend.`);
-        return { entries: [] };
+        return { entries: [], templates: [] };
       }
 
       const manifest = await manifestRes.json();
-      if (!manifest.files || !Array.isArray(manifest.files)) {
-        console.error('EventLoader: manifest.json hat kein gültiges "files"-Array.');
-        return { entries: [] };
-      }
+      const events = await this._loadFilesFromList(manifest.files || [], eventsDir);
+      const templates = await this._loadTemplates(manifest.templates || [], eventsDir);
 
-      return await this._loadFilesFromList(manifest.files, eventsDir);
+      return { entries: events.entries, templates: templates };
     } catch (e) {
       console.error('EventLoader: Fehler beim Laden des Manifests:', e);
-      return { entries: [] };
+      return { entries: [], templates: [] };
     }
   }
 
@@ -49,6 +46,23 @@ export class EventLoader {
     }
 
     return { entries: allEntries };
+  }
+
+  static async _loadTemplates(templateList, eventsDir) {
+    const allTemplates = [];
+    for (const relativePath of templateList) {
+      try {
+        const res = await fetch(`${eventsDir}${relativePath}`);
+        if (!res.ok) continue;
+        const content = await res.json();
+        if (content.templates && Array.isArray(content.templates)) {
+          allTemplates.push(...content.templates);
+        }
+      } catch (e) {
+        console.error(`EventLoader: Template-Fehler ${relativePath}:`, e);
+      }
+    }
+    return allTemplates;
   }
 
   static _normalizeToEntries(content) {
