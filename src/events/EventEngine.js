@@ -16,9 +16,9 @@ export class EventEngine {
     this.delayedEffects = [];
 
     this.eventRegistry = new EventRegistry();
-    const eventsCfg = this.config.get('events');
-    if (eventsCfg?.entries) {
-      this.eventRegistry.loadEvents(eventsCfg.entries);
+    this.eventsCfg = this.config.get('events') || {};
+    if (this.eventsCfg.entries) {
+      this.eventRegistry.loadEvents(this.eventsCfg.entries);
     }
 
     this.eventGenerator = new EventGenerator(rng);
@@ -28,10 +28,10 @@ export class EventEngine {
   /**
    * Lädt Templates aus Config (Issue #94) – config-basiert + Defaults für volle Funktionalität.
    * Minimale Änderung, volle Rückwärtskompatibilität.
+   * Phase 1: Defaults + Config-Laden (Mapping in Folge-Issue).
    */
   _loadTemplatesFromConfig() {
-    const eventsCfg = this.config.get('events');
-    const configTemplates = eventsCfg?.templates || [];
+    const configTemplates = this.eventsCfg.templates || [];
 
     // Defaults (inkl. Original + weitere für #94) – immer registrieren
     this._registerDefaultTemplates();
@@ -141,8 +141,10 @@ export class EventEngine {
 
   _createTemplateFromConfig(tmplDef) {
     // Factory für config-basierte Templates (Issue #94). Erweiterbar.
+    // Phase 1: Nur Fallback/Placeholder – Mapping zu generate-Funktionen in nächstem Polishing-Step.
+    // Aktuell werden Config-Templates geladen, aber nicht gemappt (Defaults decken ab).
     if (!tmplDef || !tmplDef.id) return null;
-    // Mapping zu Defaults oder custom – aktuell Fallback zu registrierten Defaults
+    // TODO: switch(tmplDef.id) { case 'story_tag_opportunity': ... }
     return null;
   }
 
