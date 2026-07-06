@@ -68,6 +68,13 @@ export class Game {
     const universeGen = new UniverseGenerator(this.state.rng, this.config, this.state.balance);
     this.state.universe = universeGen.generate();
 
+    // Sanity-Check #97: Niemals mit leerer Map starten (Toast + Fallback)
+    if (!this.state.universe?.planets || this.state.universe.planets.length === 0) {
+      console.error('[Game] Universe generation failed – empty planets');
+      this._showToast('Universum konnte nicht generiert werden. Bitte Seite neu laden.', 'error');
+      this.state.universe = { planets: [], distances: {} }; // minimal fallback
+    }
+
     this._applyStartingPath('fast_climber');
 
     this.gameLoop.npcManager.generateStartingNPCs(3);
