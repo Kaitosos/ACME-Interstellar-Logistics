@@ -310,5 +310,3 @@ export function runTests() {
 
   return results;
 }
-
-console.log('Alle Event-Engine + Scalability-Index Tests erfolgreich durchgeführt.');
