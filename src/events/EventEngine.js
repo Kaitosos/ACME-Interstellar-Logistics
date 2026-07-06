@@ -10,13 +10,12 @@ import { EventGenerator } from './EventGenerator.js';
 export class EventEngine {
   constructor(state, config, rng, eventBus) {
     this.state = state;
-    this.config = config;
     this.rng = rng;
     this.eventBus = eventBus;
     this.delayedEffects = [];
 
     this.eventRegistry = new EventRegistry();
-    this.eventsCfg = this.config.get('events') || {};
+    this.eventsCfg = config.get('events') || {};
     if (this.eventsCfg.entries) {
       this.eventRegistry.loadEvents(this.eventsCfg.entries);
     }
