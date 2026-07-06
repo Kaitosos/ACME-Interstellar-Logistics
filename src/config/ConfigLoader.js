@@ -1,5 +1,5 @@
 /**
- * ConfigLoader - Lädt alle JSON-Configs...
+ * ConfigLoader - Lädt alle JSON-Configs, validiert minimal und stellt read-only Registry bereit.
  * Events inkl. templates (Issue #94).
  */
 import { EventLoader } from './EventLoader.js';
@@ -28,7 +28,7 @@ export class ConfigLoader {
 
     // Events + Templates (Issue #94)
     const eventData = await EventLoader.loadEvents(basePath);
-    configs['events'] = { entries: eventData.entries, templates: eventData.templates };
+    configs['events'] = { entries: eventData.entries, templates: eventData.templates || [] };
 
     return new ConfigRegistry(configs);
   }
@@ -67,7 +67,6 @@ export class ConfigRegistry {
     return cat.entries.map(e => e.id);
   }
 
-  // Neu: Templates für Generator (minimal, Issue #94)
   getTemplates() {
     const events = this._configs.events;
     return events?.templates || [];
