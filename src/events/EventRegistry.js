@@ -27,7 +27,7 @@ export class EventRegistry {
     for (const event of eventsArray) {
       if (event?.id) {
         this._byId.set(event.id, event);
-        if (event.isGenerated) this._generatedEventIds.add(event.id);
+        if (event.isGenerated === true) this._generatedEventIds.add(event.id); // Robuste Prüfung (Nitpick #1)
         this._indexEvent(event);
       }
     }
@@ -43,7 +43,7 @@ export class EventRegistry {
   addEvent(event) {
     if (event?.id) {
       this._byId.set(event.id, event);
-      if (event.isGenerated) this._generatedEventIds.add(event.id);
+      if (event.isGenerated === true) this._generatedEventIds.add(event.id); // Robuste Prüfung (Nitpick #1)
       this._indexEvent(event);
       this._cachedAll = null;
       this._cachedIds = null;
@@ -71,6 +71,7 @@ export class EventRegistry {
    * Entfernt alle generierten Events effizient (O(k) statt O(n) – Issue #95).
    * Nutzt dedizierten Index, vermeidet vollständigen Scan.
    * Keine Memory-Leaks durch symmetrische Index-Pflege.
+   * Gibt die Anzahl der Events zurück, die *vor* dem Cleanup im Index waren (Nitpick #2).
    */
   clearGeneratedEvents() {
     const count = this._generatedEventIds.size;
