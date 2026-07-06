@@ -26,6 +26,8 @@ export class UniverseGenerator {
     const count = this.rng.nextInt(planetCountMin, planetCountMax);
     const usedTypes = new Set();
 
+    const planets = [];  // FIX #97: Array initialisieren – verhindert ReferenceError bei push
+
     for (let i = 0; i < count; i++) {
       let pType = this.rng.pick(planetTypes.filter(p => !usedTypes.has(p.id) || usedTypes.size > 3));
       if (!pType) pType = this.rng.pick(planetTypes);

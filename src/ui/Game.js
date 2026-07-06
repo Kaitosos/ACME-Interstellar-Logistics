@@ -68,6 +68,13 @@ export class Game {
     const universeGen = new UniverseGenerator(this.state.rng, this.config, this.state.balance);
     this.state.universe = universeGen.generate();
 
+    // #97 Sanity-Check + robuster Fallback: Niemals leere Map (Defense-in-Depth)
+    if (!this.state.universe?.planets?.length) {
+      console.error('[Game] Universe generation failed – empty planets. Creating minimal fallback.');
+      this._showToast('Universum-Generierung fehlgeschlagen. Minimales Universum wird verwendet.', 'warning');
+      this.state.universe = this._createMinimalUniverse();
+    }
+
     this._applyStartingPath('fast_climber');
 
     this.gameLoop.npcManager.generateStartingNPCs(3);
@@ -109,6 +116,25 @@ export class Game {
     }, 800);
 
     console.log('%c[ACME] Game initialized. Seed:', 'color:#00f0ff', seed);
+  }
+
+  /**
+   * #97: Erstellt Minimal-Universum mit 2 Planeten für Fallback (verhindert leere UI).
+   */
+  _createMinimalUniverse() {
+    return {
+      planets: [
+        {
+          id: 'fallback_0', name: 'Terra Prime', location: {x: 200, y: 200},
+          attributes: {}, factions: []
+        },
+        {
+          id: 'fallback_1', name: 'Neo Mars', location: {x: 600, y: 300},
+          attributes: {}, factions: []
+        }
+      ],
+      distances: {'fallback_0:fallback_1': 5, 'fallback_1:fallback_0': 5}
+    };
   }
 
   _applyStartingPath(pathId) {
