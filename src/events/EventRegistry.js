@@ -288,6 +288,8 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren blackmarket_rounds_consecutive_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
    */
   getEventsByBlackmarketRoundsMin(current) {
     return this._getEventsByThreshold(this._byBlackmarketRoundsMin, current);
@@ -295,6 +297,8 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren audit_risk_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
    */
   getEventsByAuditRiskMin(current) {
     return this._getEventsByThreshold(this._byAuditRiskMin, current);
@@ -302,6 +306,8 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren active_affairs_count_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
    */
   getEventsByActiveAffairsMin(current) {
     return this._getEventsByThreshold(this._byActiveAffairsMin, current);
@@ -309,6 +315,8 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren corruption_score_min <= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
    */
   getEventsByCorruptionScoreMin(current) {
     return this._getEventsByThreshold(this._byCorruptionScoreMin, current);
@@ -316,6 +324,8 @@ export class EventRegistry {
 
   /**
    * Gibt Events zurück, deren board_confidence_max >= current erfüllbar ist.
+   * @param {number} current
+   * @returns {Array<Object>}
    */
   getEventsByBoardConfidenceMax(current) {
     return this._getEventsByThreshold(this._byBoardConfidenceMax, current, true);
