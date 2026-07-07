@@ -126,7 +126,7 @@ export class EventGenerator {
    * Löst Param-Definitionen auf. Unterstützt:
    * - Legacy: { min, max }
    * - { type: 'random', min, max }
-   * - { type: 'random_from', values: [...] }
+   * - { type: 'random_from', values: [...] } (auch leeres Array → null)
    * - { type: 'state', path: 'player.corruptionScore' }
    * @private
    */
@@ -138,13 +138,16 @@ export class EventGenerator {
         continue;
       }
       if (typeof val === 'object') {
-        if (val.type === 'random' || ('min' in val && 'max' in val && !val.type)) {
+        if (this._isRandomParam(val)) {
           const min = val.min ?? 0;
           const max = val.max ?? min;
           vars[key] = Math.floor(rng.next() * (max - min + 1)) + min;
         } else if (val.type === 'random_from' && Array.isArray(val.values) && val.values.length > 0) {
           const idx = Math.floor(rng.next() * val.values.length);
           vars[key] = val.values[idx];
+        } else if (val.type === 'random_from') {
+          // Leeres Array oder ungültig → sicherer Fallback (Minor-Fix Issue-Review)
+          vars[key] = null;
         } else if (val.type === 'state' && typeof val.path === 'string') {
           vars[key] = this._getStateValue(state, val.path);
         } else if ('min' in val && 'max' in val) {
@@ -158,6 +161,16 @@ export class EventGenerator {
       }
     }
     return vars;
+  }
+
+  /**
+   * Prüft, ob es sich um einen Random-Param handelt (random oder legacy {min,max}).
+   * Verbessert Lesbarkeit der Bedingung in _computeTemplateVars (Nitpick-Fix).
+   * @private
+   */
+  _isRandomParam(val) {
+    return val && typeof val === 'object' &&
+           (val.type === 'random' || ('min' in val && 'max' in val && !val.type));
   }
 
   /**
