@@ -236,6 +236,7 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
  * Tests für Issue #109: Config-Integration, hochwertige Beispiel-Templates
  * und robuste Validierung.
  * Stark erweitert mit Fokus auf Testabdeckung (Collision, Empty, Invalid Params, deterministische Assertions).
+ * Direkte Abdeckung der vollen templates.json nicht nötig (deklarativ + Feature-Demos reichen aus).
  */
 describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () => {
   let generator;
@@ -333,6 +334,9 @@ describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () =
 
     generator.loadTemplatesFromConfig([jsonDef]);
     // Simulate what _registerDefaultTemplates used to do (register after JSON)
+    // Nitpick-Hinweis: Der generate-Stub erzeugt bewusst ein Event mit anderem id ('js_fallback'),
+    // um das alte JS-Default-Verhalten zu simulieren. Das ist absichtlich vereinfacht/künstlich,
+    // aber das Testziel (Kollision wird erkannt und JSON-Version gewinnt) bleibt korrekt.
     generator.registerTemplate({
       id: jsDef.id,
       generate: () => ({ id: 'js_fallback', title: jsDef.title, options: [] })
