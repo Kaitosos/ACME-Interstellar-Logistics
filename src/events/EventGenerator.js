@@ -13,6 +13,10 @@ export class EventGenerator {
 
   registerTemplate(template) {
     if (template?.id && typeof template.generate === 'function') {
+      if (this.templates.has(template.id)) {
+        console.warn(`[EventGenerator] Template ID collision for "${template.id}". Keeping existing registration to prevent regression. Use unique IDs for JSON templates if override is intended.`);
+        return;
+      }
       this.templates.set(template.id, template);
     }
   }
