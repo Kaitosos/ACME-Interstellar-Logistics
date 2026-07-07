@@ -6,6 +6,7 @@
  * Maximale Nutzung der Condition-Indizes (Issue #96).
  * CandidateCollector eingeführt + _getIndexedCandidates vereinfacht (Issue #103).
  * JSON-Template-Support via EventGenerator.loadTemplatesFromConfig (Issue #107).
+ * Config-Integration & Beispiel-Templates vollständig per #109.
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -137,13 +138,6 @@ export class EventEngine {
         };
       }
     });
-  }
-
-  _createTemplateFromConfig(tmplDef) {
-    // Deprecated (Issue #107): Logic moved to EventGenerator.loadTemplatesFromConfig for cleaner separation.
-    // Kept for backward compat in case external code calls it.
-    if (!tmplDef || !tmplDef.id) return null;
-    return null;
   }
 
   checkTriggers() {
