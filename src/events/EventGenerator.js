@@ -45,10 +45,17 @@ export class EventGenerator {
   /**
    * Lädt JSON-Template-Definitionen aus der Config und registriert sie als Templates.
    * Jedes Def wird in ein internes Template-Objekt mit generate-Funktion umgewandelt.
+   * Minimale Validierung + klare Warnungen für robustes Designer-Erlebnis (Issue #109).
    */
   loadTemplatesFromConfig(templateDefs = []) {
     for (const def of templateDefs) {
-      if (!def?.id) continue;
+      if (!def?.id) {
+        console.warn('[EventGenerator] Template ohne id übersprungen (ungültige Definition).');
+        continue;
+      }
+      if (!def.title && !def.flavorText) {
+        console.warn(`[EventGenerator] Template "${def.id}" hat weder title noch flavorText – wird trotzdem geladen (Fallbacks aktiv).`);
+      }
       const template = {
         id: def.id,
         generate: (state, rng) => this.generateFromTemplate(def, state, rng)
