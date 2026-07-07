@@ -1,7 +1,7 @@
 /**
- * EventGenerator – Leichtgewichtiges Template-System für procedurale Events.
+ * EventGenerator – Leichtgewichtiges Template-System für prozedurale Events.
  * Erzeugt dynamische Varianten basierend auf aktuellem Game-State.
- * Unterstützt nun deklarative JSON-Templates (Issue #107) für Designer-Friendly Content.
+ * Unterstützt deklarative JSON-Templates mit Variable Replacement, Conditions und erweiterten Param-Typen (Issue #108).
  * Volle Rückwärtskompatibilität zu bestehenden JS-basierten Templates.
  * Saubere Trennung: JSON-Loader + generische generate-Logik.
  */
@@ -23,6 +23,7 @@ export class EventGenerator {
 
   /**
    * Generiert + normalisiert Events für volle Kompatibilität zu statischen.
+   * Wird von EventEngine.checkTriggers() aufgerufen.
    */
   generateEvents(state, maxCount = 2) {
     const generated = [];
@@ -44,41 +45,50 @@ export class EventGenerator {
   /**
    * Lädt JSON-Template-Definitionen aus der Config und registriert sie als Templates.
    * Jedes Def wird in ein internes Template-Objekt mit generate-Funktion umgewandelt.
-   * Unterstützt:
-   * - params mit {min, max} für RNG oder feste Werte
-   * - {{var}}-Interpolation in title und flavorText
-   * - einfache conditions (z.B. blackmarketAccess, storyTag) – erweiterbar in Folge-Schritt
-   * - options direkt aus JSON
    */
   loadTemplatesFromConfig(templateDefs = []) {
     for (const def of templateDefs) {
       if (!def?.id) continue;
       const template = {
         id: def.id,
-        generate: (state, rng) => this._generateFromJsonDef(def, state, rng)
+        generate: (state, rng) => this.generateFromTemplate(def, state, rng)
       };
       this.registerTemplate(template);
     }
   }
 
+  /**
+   * Öffentliche Methode zum Generieren eines einzelnen Events aus einer JSON-Template-Definition.
+   * Ideal für Tests und direkte Nutzung (Issue #108).
+   * @param {object} def - Template-Definition aus JSON
+   * @param {object} state - Aktueller Game-State
+   * @param {object} rng - Zufallsgenerator
+   * @returns {object|null} Generiertes Event oder null wenn Condition nicht erfüllt
+   */
+  generateFromTemplate(def, state, rng) {
+    return this._generateFromJsonDef(def, state, rng);
+  }
+
   /** @private */
   _generateFromJsonDef(def, state, rng) {
-    // Einfache Condition-Prüfung (Step 1 – minimal erweitert für bessere Abdeckung)
-    // Volle generalisierte Condition-Engine ist Folge-Thema
-    if (def.conditions?.blackmarketAccess && !state.blackmarketMetrics?.access) {
-      return null;
-    }
-    if (def.conditions?.storyTag && typeof state.hasStoryTag === 'function' && !state.hasStoryTag(def.conditions.storyTag)) {
+    if (!def?.id) return null;
+
+    // Generalisierte deklarative Condition-Evaluation (Issue #108)
+    if (def.conditions && !this._evaluateCondition(def.conditions, state)) {
       return null;
     }
 
-    const vars = this._computeTemplateVars(def.params || {}, rng);
+    const vars = this._computeTemplateVars(def.params || {}, rng, state);
     const title = this._interpolate(def.title || `Generated Event ${def.id}`, vars);
     const flavorText = this._interpolate(def.flavorText || '', vars);
 
-    // Options aus JSON übernehmen (Fallback auf minimales Set)
+    // Options aus JSON übernehmen + leichte Interpolation für Labels/Descriptions
     const options = Array.isArray(def.options) && def.options.length > 0
-      ? def.options.map(o => ({ ...o }))
+      ? def.options.map(o => ({
+          ...o,
+          label: this._interpolate(o.label || '', vars),
+          description: this._interpolate(o.description || '', vars)
+        }))
       : [
           { id: 'accept', label: 'Annehmen', effects: {} },
           { id: 'decline', label: 'Ablehnen', effects: {} }
@@ -95,17 +105,68 @@ export class EventGenerator {
     };
   }
 
-  /** @private – Randomisiert oder übernimmt Param-Werte (unterstützt {min, max} Objekte und feste Werte) */
-  _computeTemplateVars(params, rng) {
+  /**
+   * Evaluiert deklarative Conditions aus dem Template-JSON.
+   * Aktuell unterstützt: blackmarketAccess, storyTag.
+   * Erweiterbar für weitere Condition-Typen ohne Breaking-Change.
+   * @private
+   */
+  _evaluateCondition(conditions = {}, state) {
+    if (conditions.blackmarketAccess && !state.blackmarketMetrics?.access) {
+      return false;
+    }
+    if (conditions.storyTag && typeof state.hasStoryTag === 'function' && !state.hasStoryTag(conditions.storyTag)) {
+      return false;
+    }
+    // Unbekannte Conditions defaulten sicher auf true (nicht blockierend)
+    return true;
+  }
+
+  /**
+   * Löst Param-Definitionen auf. Unterstützt:
+   * - Legacy: { min, max }
+   * - { type: 'random', min, max }
+   * - { type: 'random_from', values: [...] }
+   * - { type: 'state', path: 'player.corruptionScore' }
+   * @private
+   */
+  _computeTemplateVars(params, rng, state = {}) {
     const vars = {};
     for (const [key, val] of Object.entries(params)) {
-      if (val && typeof val === 'object' && 'min' in val && 'max' in val) {
-        vars[key] = Math.floor(rng.next() * (val.max - val.min + 1)) + val.min;
+      if (val == null) {
+        vars[key] = null;
+        continue;
+      }
+      if (typeof val === 'object') {
+        if (val.type === 'random' || ('min' in val && 'max' in val && !val.type)) {
+          const min = val.min ?? 0;
+          const max = val.max ?? min;
+          vars[key] = Math.floor(rng.next() * (max - min + 1)) + min;
+        } else if (val.type === 'random_from' && Array.isArray(val.values) && val.values.length > 0) {
+          const idx = Math.floor(rng.next() * val.values.length);
+          vars[key] = val.values[idx];
+        } else if (val.type === 'state' && typeof val.path === 'string') {
+          vars[key] = this._getStateValue(state, val.path);
+        } else if ('min' in val && 'max' in val) {
+          // Legacy support
+          vars[key] = Math.floor(rng.next() * (val.max - val.min + 1)) + val.min;
+        } else {
+          vars[key] = val;
+        }
       } else {
         vars[key] = val;
       }
     }
     return vars;
+  }
+
+  /**
+   * Sichere, rekursive Extraktion von Werten aus dem State-Objekt (z.B. "player.corruptionScore").
+   * @private
+   */
+  _getStateValue(state, path) {
+    if (!path || typeof path !== 'string') return undefined;
+    return path.split('.').reduce((obj, prop) => (obj != null ? obj[prop] : undefined), state);
   }
 
   /** @private – Robust e {{var}}-Interpolation (vermeidet Fehler bei fehlenden Vars) */
@@ -118,7 +179,7 @@ export class EventGenerator {
     return ev && ev.id && ev.title && Array.isArray(ev.options);
   }
 
-  /** Normalisiert für UI/Engine-Kompatibilität (flavorText, triggerReason etc.) */
+  /** Normalisiert für UI/Engine-Kompatibilität */
   _normalizeEvent(ev) {
     return {
       ...ev,
