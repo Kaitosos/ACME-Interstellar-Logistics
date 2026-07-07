@@ -31,8 +31,8 @@ export class EventEngine {
 
   /**
    * Lädt Templates aus Config (Issue #94 + #107).
-   * JSON-Templates zuerst (deklarativer Designer-Weg), Defaults nur bei fehlender ID.
-   * Verhindert stille Überschreibung und Regression.
+   * JSON-Templates werden zuerst geladen (deklarativer Designer-Weg).
+   * JS-Defaults nur für IDs, die noch nicht existieren → JSON hat Priorität.
    */
   _loadTemplatesFromConfig() {
     const configTemplates = this.eventsCfg.templates || [];
@@ -40,8 +40,8 @@ export class EventEngine {
     // JSON-Templates zuerst laden (neuer deklarativer Weg – Issue #107)
     this.eventGenerator.loadTemplatesFromConfig(configTemplates);
 
-    // Defaults (JS-basiert) nur registrieren, wenn ID noch nicht vorhanden
-    // (verhindert stille Überschreibung der besseren JS-Logik durch einfachere JSON-Versionen)
+    // JS-Defaults nur registrieren, wenn ID noch nicht vorhanden.
+    // Dadurch haben JSON-Templates Priorität (gewolltes Designer-Friendly-Verhalten).
     this._registerDefaultTemplates();
   }
 
