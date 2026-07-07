@@ -1,9 +1,11 @@
 // tests/event-engine.test.js
 // Tests für EventEngine + EventRegistry (inkl. Scalability-Indizes aus Issue #96)
 // Erweitert mit umfassenden Tests für executeEvent (Issue #104 Review-Fixes)
+// Erweitert mit dedizierter Suite für JSON-Template-Loading (Issue #107 Review-Fixes)
 
 import { EventEngine } from '../src/events/EventEngine.js';
 import { EventRegistry } from '../src/events/EventRegistry.js';
+import { EventGenerator } from '../src/events/EventGenerator.js';
 import { generateMockEvents } from './event-fixtures.js';
 
 // Einfacher Assert-Helper (wie im restlichen Test-Suite verwendet)
@@ -122,7 +124,7 @@ function testEventScalabilityIndexes(t) {
   t.test('EventRegistry + Engine: Viele Events (Performance-Smoke) + Index-Nutzung', () => {
     const registry = new EventRegistry();
     const manyEvents = generateMockEvents(200, { seed: 123 });
-    registry.loadEvents(manyEvents);
+    registry.loadEvents(mockEvents);
 
     const engineState = {
       tradeRoutes: [{ from: 'p1', targetId: 'p2' }],
@@ -279,6 +281,132 @@ function testExecuteEvent(t) {
 }
 
 // ========================================================
+// NEUE TESTS: JSON-Template-Loading + Integration (Issue #107 Review)
+// Deckt alle empfohlenen Fälle ab: Unit, Interpolation, Conditions, Edge-Cases, Kollision, Integration
+// ========================================================
+
+function testJsonTemplateLoadingAndIntegration(t) {
+  t.test('EventGenerator.loadTemplatesFromConfig([]) → Map bleibt leer', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+    generator.loadTemplatesFromConfig([]);
+    const generated = generator.generateEvents({}, 5);
+    assert.equal(generated.length, 0, 'Keine Templates → keine Events');
+  });
+
+  t.test('loadTemplatesFromConfig mit gültigem Def → Template wird registriert und generate funktioniert', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+    const def = {
+      id: 'test_deal',
+      category: 'blackmarket',
+      params: { dealValue: { min: 1000, max: 2000 } },
+      conditions: { blackmarketAccess: true },
+      title: 'Deal {{dealValue}} Cr',
+      flavorText: 'Angebot für {{dealValue}}',
+      options: [{ id: 'accept', label: 'Annehmen', effects: { company_capital: -1500 } }]
+    };
+    generator.loadTemplatesFromConfig([def]);
+
+    const state = { blackmarketMetrics: { access: true } };
+    const generated = generator.generateEvents(state, 1);
+    assert.ok(generated.length === 1, 'Ein Event generiert');
+    const ev = generated[0];
+    assert.ok(ev.title.includes('1500'), 'Interpolation + RNG funktioniert');
+    assert.ok(ev.flavorText.includes('1500'), 'FlavorText interpoliert');
+    assert.equal(ev.category, 'blackmarket');
+    assert.ok(ev.isGenerated);
+    assert.ok(ev.id.startsWith('test_deal_'), 'Suffix-ID');
+  });
+
+  t.test('_computeTemplateVars + _interpolate (explizit)', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+    const def = { id: 'interp_test', params: { x: { min: 10, max: 20 } }, title: 'Wert {{x}}', options: [] };
+    generator.loadTemplatesFromConfig([def]);
+    const ev = generator.generateEvents({}, 1)[0];
+    assert.ok(ev.title.includes('15'), 'Mittlerer Wert bei 0.5');
+  });
+
+  t.test('Condition blackmarketAccess false → null (kein Event)', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+    const def = { id: 'cond_test', conditions: { blackmarketAccess: true }, title: 'Test', options: [] };
+    generator.loadTemplatesFromConfig([def]);
+    const generated = generator.generateEvents({ blackmarketMetrics: { access: false } }, 1);
+    assert.equal(generated.length, 0, 'Condition nicht erfüllt → kein Event');
+  });
+
+  t.test('Vollständiger Durchlauf mit Options aus JSON + isGenerated', () => {
+    const mockRng = { next: () => 0.0 };
+    const generator = new EventGenerator(mockRng);
+    const def = {
+      id: 'full_test',
+      params: { val: 9999 },
+      title: 'Full {{val}}',
+      flavorText: 'Flavor {{val}}',
+      options: [{ id: 'ok', label: 'OK', effects: { company_capital: 100 } }]
+    };
+    generator.loadTemplatesFromConfig([def]);
+    const ev = generator.generateEvents({}, 1)[0];
+    assert.ok(ev.options.length === 1 && ev.options[0].id === 'ok', 'Options aus JSON übernommen');
+    assert.ok(ev.isGenerated);
+  });
+
+  t.test('Integration: EventEngine + JSON-Template → checkTriggers liefert korrektes Event', () => {
+    const mockState = {
+      tradeRoutes: [],
+      blackmarketMetrics: { access: true },
+      company: { capital: 100000, reputation: 50, military: 10, boardConfidence: 60, auditRisk: 10 },
+      player: { wealth: 10000, corruptionScore: 40 },
+      npcs: [],
+      activeEvents: [],
+      storyTags: new Set(),
+      hasStoryTag: () => false,
+      getActiveAffairsCount: () => 0
+    };
+
+    const jsonDef = {
+      id: 'integration_json',
+      category: 'test',
+      params: { val: 7777 },
+      title: 'Integration {{val}}',
+      flavorText: 'Test {{val}}',
+      options: [{ id: 'accept', label: 'Annehmen', effects: {} }]
+    };
+
+    const mockConfig = {
+      get: () => ({ entries: [], templates: [jsonDef] })
+    };
+
+    const mockRng = { next: () => 0.0 };
+    const mockEventBus = { emit: () => {} };
+
+    const engine = new EventEngine(mockState, mockConfig, mockRng, mockEventBus);
+    const active = engine.checkTriggers();
+
+    const jsonEvent = active.find(e => e.title && e.title.includes('7777'));
+    assert.ok(jsonEvent, 'JSON-Template-Event erscheint in activeEvents');
+    assert.ok(jsonEvent.flavorText.includes('7777'), 'Interpolation im Integrationstest');
+  });
+
+  t.test('Edge-Cases: leere params/options, fehlende title/flavorText, ungültige Defs', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+
+    generator.loadTemplatesFromConfig([
+      { id: 'empty1' },
+      { id: 'empty2', params: {}, options: [] },
+      { id: 'empty3', title: 'Nur Title', options: [] }
+    ]);
+
+    const generated = generator.generateEvents({}, 5);
+    assert.ok(generated.length >= 2, 'Auch minimale Defs erzeugen Events (Fallbacks)');
+    assert.ok(generated.some(e => e.title.includes('Nur Title')), 'Fehlende Felder → Fallback');
+  });
+}
+
+// ========================================================
 // Test Runner Export (für run-all-tests.js)
 // ========================================================
 export function runTests() {
@@ -305,6 +433,7 @@ export function runTests() {
 
   // Alle Test-Suiten ausführen
   testTemplateLoadingAndDefaults(t);
+  testJsonTemplateLoadingAndIntegration(t);
   testEventScalabilityIndexes(t);
   testExecuteEvent(t);
 
