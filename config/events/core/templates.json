@@ -1,6 +1,6 @@
 {
   "_schema": "event_templates_v1",
-  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107). Designer können title, flavorText, params und options per JSON definieren. {{var}} wird automatisch interpoliert. Params können feste Werte oder {min, max} für RNG sein. Conditions für einfache Pre-Checks.",
+  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107). Designer können title, flavorText, params und options per JSON definieren. {{var}} wird automatisch interpoliert. Params können feste Werte oder {min, max} für RNG sein. Conditions für einfache Pre-Checks (aktuell blackmarketAccess + storyTag – volle generalisierte Engine in Folge-Schritt).\n\nFuture (Folge-Themen):\n- manifest.json für Template-Pfade aktualisieren\n- separates JSON-Schema-File\n- vollständige Condition-Engine (nicht nur hardcoded)",
   "templates": [
     {
       "id": "blackmarket_dynamic_deal",
