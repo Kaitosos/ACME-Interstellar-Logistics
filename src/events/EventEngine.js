@@ -31,17 +31,18 @@ export class EventEngine {
 
   /**
    * Lädt Templates aus Config (Issue #94 + #107).
-   * Defaults (JS) + JSON-Templates über dedicated Loader in EventGenerator.
-   * Volle Rückwärtskompatibilität.
+   * JSON-Templates zuerst (deklarativer Designer-Weg), Defaults nur bei fehlender ID.
+   * Verhindert stille Überschreibung und Regression.
    */
   _loadTemplatesFromConfig() {
     const configTemplates = this.eventsCfg.templates || [];
 
-    // Defaults (JS-basiert) – immer registrieren, unverändert
-    this._registerDefaultTemplates();
-
-    // JSON-Templates laden (Issue #107) – jetzt tatsächlich aktiv
+    // JSON-Templates zuerst laden (neuer deklarativer Weg – Issue #107)
     this.eventGenerator.loadTemplatesFromConfig(configTemplates);
+
+    // Defaults (JS-basiert) nur registrieren, wenn ID noch nicht vorhanden
+    // (verhindert stille Überschreibung der besseren JS-Logik durch einfachere JSON-Versionen)
+    this._registerDefaultTemplates();
   }
 
   _registerDefaultTemplates() {
