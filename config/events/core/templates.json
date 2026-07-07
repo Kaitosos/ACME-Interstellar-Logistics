@@ -1,33 +1,51 @@
 {
-  "_schema": "event_templates",
-  "_description": "Configurable procedural event templates (Issue #94). Generate functions defined in code, params here.",
+  "_schema": "event_templates_v1",
+  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107). Designer können title, flavorText, params und options per JSON definieren. {{var}} wird automatisch interpoliert. Params können feste Werte oder {min, max} für RNG sein. Conditions für einfache Pre-Checks (aktuell blackmarketAccess + storyTag – volle generalisierte Engine in Folge-Schritt).\n\nFuture (Folge-Themen):\n- manifest.json für Template-Pfade aktualisieren\n- separates JSON-Schema-File\n- vollständige Condition-Engine (nicht nur hardcoded)",
   "templates": [
     {
       "id": "blackmarket_dynamic_deal",
       "category": "blackmarket",
-      "params": {
-        "minValue": 5000,
-        "maxValue": 15000
-      }
+      "params": { "dealValue": { "min": 5000, "max": 15000 } },
+      "conditions": { "blackmarketAccess": true },
+      "title": "Dynamischer Schwarzmarkt-Deal ({{dealValue}} Cr)",
+      "flavorText": "Ein Kontakt bietet seltene Ware im Wert von {{dealValue}} Cr an. Risiko hoch, aber lohnend.",
+      "options": [
+        { "id": "accept", "label": "Annehmen", "description": "Zahle und nimm die Ware.", "effects": { "company_capital": -8000, "corruption_score": 5 } },
+        { "id": "decline", "label": "Ablehnen", "description": "Sicherheit geht vor.", "effects": { "board_confidence": 3 } }
+      ]
     },
     {
       "id": "story_tag_opportunity",
       "category": "story",
-      "params": {
-        "requiredTag": "yakuza_warning_ignored"
-      }
+      "params": {},
+      "conditions": {},
+      "title": "Gelegenheit aus vergangenen Taten",
+      "flavorText": "Deine früheren Entscheidungen öffnen neue Türen – oder Fallen.",
+      "options": [
+        { "id": "exploit", "label": "Ausnutzen", "effects": { "company_capital": 12000, "corruption_score": 3 } }
+      ]
     },
     {
       "id": "rival_pressure_event",
       "category": "internal_politics",
-      "params": {}
+      "params": {},
+      "conditions": {},
+      "title": "Interner Druck von Rivalen",
+      "flavorText": "Ein Manager fordert mehr Einfluss.",
+      "options": [
+        { "id": "concede", "label": "Zugestehen", "effects": { "board_confidence": -5, "company_reputation": 2 } }
+      ]
     },
     {
       "id": "corruption_escalation",
       "category": "personal",
-      "params": {
-        "corruptionThreshold": 30
-      }
+      "params": {},
+      "conditions": {},
+      "title": "Korruption eskaliert",
+      "flavorText": "Deine Entscheidungen fordern ihren Tribut.",
+      "options": [
+        { "id": "embrace", "label": "Akzeptieren", "effects": { "corruption_score": 8, "company_capital": 8000 } }
+      ]
     }
   ]
 }

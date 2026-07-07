@@ -5,6 +5,7 @@
  * Vollständige EventGenerator-Integration (Issue #90) mit Cleanup.
  * Maximale Nutzung der Condition-Indizes (Issue #96).
  * CandidateCollector eingeführt + _getIndexedCandidates vereinfacht (Issue #103).
+ * JSON-Template-Support via EventGenerator.loadTemplatesFromConfig (Issue #107).
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -29,23 +30,19 @@ export class EventEngine {
   }
 
   /**
-   * Lädt Templates aus Config (Issue #94) – config-basiert + Defaults für volle Funktionalität.
-   * Minimale Änderung, volle Rückwärtskompatibilität.
-   * Phase 1: Defaults + Config-Laden (Mapping in Folge-Issue).
+   * Lädt Templates aus Config (Issue #94 + #107).
+   * JSON-Templates zuerst (deklarativer Designer-Weg), Defaults nur bei fehlender ID.
+   * Verhindert stille Überschreibung und Regression.
    */
   _loadTemplatesFromConfig() {
     const configTemplates = this.eventsCfg.templates || [];
 
-    // Defaults (inkl. Original + weitere für #94) – immer registrieren
-    this._registerDefaultTemplates();
+    // JSON-Templates zuerst laden (neuer deklarativer Weg – Issue #107)
+    this.eventGenerator.loadTemplatesFromConfig(configTemplates);
 
-    // Config-Templates (zukünftig data-driven via Factory)
-    for (const tmplDef of configTemplates) {
-      const template = this._createTemplateFromConfig(tmplDef);
-      if (template) {
-        this.eventGenerator.registerTemplate(template);
-      }
-    }
+    // Defaults (JS-basiert) nur registrieren, wenn ID noch nicht vorhanden
+    // (verhindert stille Überschreibung der besseren JS-Logik durch einfachere JSON-Versionen)
+    this._registerDefaultTemplates();
   }
 
   _registerDefaultTemplates() {
@@ -143,11 +140,9 @@ export class EventEngine {
   }
 
   _createTemplateFromConfig(tmplDef) {
-    // Factory für config-basierte Templates (Issue #94). Erweiterbar.
-    // Phase 1: Nur Fallback/Placeholder – Mapping zu generate-Funktionen in nächstem Polishing-Step.
-    // Aktuell werden Config-Templates geladen, aber nicht gemappt (Defaults decken ab).
+    // Deprecated (Issue #107): Logic moved to EventGenerator.loadTemplatesFromConfig for cleaner separation.
+    // Kept for backward compat in case external code calls it.
     if (!tmplDef || !tmplDef.id) return null;
-    // TODO: switch(tmplDef.id) { case 'story_tag_opportunity': ... }
     return null;
   }
 
