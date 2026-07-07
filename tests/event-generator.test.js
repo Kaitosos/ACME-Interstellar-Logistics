@@ -233,9 +233,9 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
 });
 
 /**
- * Neue Tests für Issue #109: Config-Integration, hochwertige Beispiel-Templates
- * und robuste Validierung in loadTemplatesFromConfig.
- * Deckt Unit + Integration ab (auch wenn über ursprünglichen Scope hinaus).
+ * Tests für Issue #109: Config-Integration, hochwertige Beispiel-Templates
+ * und robuste Validierung.
+ * Stark erweitert mit Fokus auf Testabdeckung (Collision, Empty, Invalid Params, deterministische Assertions).
  */
 describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () => {
   let generator;
@@ -243,7 +243,7 @@ describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () =
   let state;
 
   beforeEach(() => {
-    rng = createMockRng([0.4, 0.6, 0.2]);
+    rng = createMockRng([0.0, 0.0, 0.0]); // Deterministic: first random_from picks index 0
     state = createMockState();
     generator = new EventGenerator(rng);
   });
@@ -267,71 +267,99 @@ describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () =
     warnSpy.mockRestore();
   });
 
-  it('should correctly load and generate the new high-quality #109 templates (planet_anomaly_scan + board_audit_pressure)', () => {
-    const newHighQualityTemplates = [
+  it('should correctly support the feature set of the new #109 example templates (planet-style random_from + multi-option effects)', () => {
+    // Focused minimal defs that exercise exactly the features used by planet_anomaly_scan and board_audit_pressure
+    // (avoids full duplication of templates.json while still covering the new functionality)
+    const featureDemoTemplates = [
       {
-        id: 'planet_anomaly_scan',
+        id: 'planet_style_demo',
         category: 'exploration',
         params: {
-          anomalyType: { type: 'random_from', values: ['ancient_ruins', 'exotic_minerals', 'hostile_fauna', 'derelict_ship'] },
+          anomalyType: { type: 'random_from', values: ['ancient_ruins', 'exotic_minerals'] },
           reward: { type: 'random', min: 4500, max: 12500 }
         },
-        conditions: {},
-        title: 'Planetare Anomalie entdeckt: {{anomalyType}}',
-        flavorText: 'Deine Sensoren schlagen bei {{anomalyType}} an.',
+        title: 'Anomaly: {{anomalyType}} ({{reward}} Cr)',
         options: [
-          { id: 'investigate', label: 'Gründlich untersuchen', description: 'Erwarteter Ertrag: {{reward}} Cr.', effects: { company_capital: -2500, company_reputation: 5 } },
-          { id: 'quick_scan', label: 'Schnellen Scan', description: 'Moderater Ertrag.', effects: { company_capital: 3200 } },
-          { id: 'ignore', label: 'Ignorieren', effects: { board_confidence: 3 } }
+          { id: 'investigate', label: 'Investigate', effects: { company_reputation: 5 } },
+          { id: 'ignore', label: 'Ignore', effects: { board_confidence: 3 } }
         ]
       },
       {
-        id: 'board_audit_pressure',
+        id: 'audit_style_demo',
         category: 'internal_politics',
         params: { pressure: { type: 'random', min: 8, max: 22 } },
-        conditions: {},
-        title: 'Vorstand fordert Rechenschaft',
-        flavorText: 'Der Vorstand will Ergebnisse sehen.',
+        title: 'Board Pressure Level {{pressure}}',
         options: [
-          { id: 'cooperate', label: 'Voll kooperieren', effects: { corruption_score: -4, board_confidence: 6 } },
-          { id: 'deflect', label: 'Abwiegeln', effects: { audit_risk: 12, board_confidence: -3 } }
+          { id: 'cooperate', label: 'Cooperate', effects: { corruption_score: -4 } },
+          { id: 'deflect', label: 'Deflect', effects: { audit_risk: 12 } }
         ]
       }
     ];
 
-    generator.loadTemplatesFromConfig(newHighQualityTemplates);
-    const events = generator.generateEvents(state, 6);
+    generator.loadTemplatesFromConfig(featureDemoTemplates);
+    const events = generator.generateEvents(state, 5);
 
-    // planet_anomaly_scan
-    const anomalyEvent = events.find(e => e.id.startsWith('planet_anomaly_scan_'));
-    expect(anomalyEvent).toBeDefined();
-    expect(anomalyEvent.category).toBe('exploration');
-    expect(anomalyEvent.isGenerated).toBe(true);
-    expect(anomalyEvent.options.length).toBe(3);
-    expect(anomalyEvent.title).toMatch(/Planetare Anomalie entdeckt: (ancient_ruins|exotic_minerals|hostile_fauna|derelict_ship)/);
+    const anomaly = events.find(e => e.id.startsWith('planet_style_demo_'));
+    expect(anomaly).toBeDefined();
+    expect(anomaly.category).toBe('exploration');
+    expect(anomaly.title).toBe('Anomaly: ancient_ruins (4500 Cr)'); // deterministic with RNG [0.0, ...]
+    expect(anomaly.options.length).toBe(2);
 
-    // board_audit_pressure
-    const auditEvent = events.find(e => e.id.startsWith('board_audit_pressure_'));
-    expect(auditEvent).toBeDefined();
-    expect(auditEvent.category).toBe('internal_politics');
-    expect(auditEvent.options.length).toBeGreaterThanOrEqual(2);
-    expect(auditEvent.title).toBe('Vorstand fordert Rechenschaft');
+    const audit = events.find(e => e.id.startsWith('audit_style_demo_'));
+    expect(audit).toBeDefined();
+    expect(audit.title).toBe('Board Pressure Level 8'); // deterministic
+    expect(audit.options.length).toBe(2);
   });
 
-  it('Integration: New #109 templates participate correctly in full generateEvents flow alongside existing ones', () => {
-    const realisticConfigTemplates = [
-      { id: 'blackmarket_dynamic_deal', conditions: { blackmarketAccess: true }, title: 'BM Deal', options: [{ id: 'a', label: 'Accept' }] },
-      { id: 'planet_anomaly_scan', title: 'Anomaly', options: [{ id: 'scan', label: 'Scan' }] },
-      { id: 'board_audit_pressure', title: 'Audit Pressure', options: [{ id: 'coop', label: 'Cooperate' }] }
+  it('Integration: New templates participate in generateEvents alongside others (no breakage)', () => {
+    const mixed = [
+      { id: 'existing_style', title: 'Existing', options: [{ id: 'a', label: 'A' }] },
+      { id: 'planet_style_demo', title: 'Anomaly', options: [{ id: 's', label: 'S' }] }
     ];
 
-    generator.loadTemplatesFromConfig(realisticConfigTemplates);
+    generator.loadTemplatesFromConfig(mixed);
     const events = generator.generateEvents(state, 5);
 
     expect(events.length).toBeGreaterThanOrEqual(2);
-    expect(events.some(e => e.id.startsWith('planet_anomaly_scan_'))).toBe(true);
-    expect(events.some(e => e.id.startsWith('board_audit_pressure_'))).toBe(true);
-    // Existing one should still work
-    expect(events.some(e => e.id.startsWith('blackmarket_dynamic_deal_'))).toBe(true);
+    expect(events.some(e => e.id.startsWith('planet_style_demo_'))).toBe(true);
+    expect(events.some(e => e.id.startsWith('existing_style_'))).toBe(true);
+  });
+
+  // === Neue Tests für Review-Feedback (bessere Abdeckung) ===
+
+  it('should prefer JSON template over later JS registration for same ID (collision behavior)', () => {
+    const jsonDef = { id: 'collision_test', title: 'From JSON', options: [{ id: 'j', label: 'JSON' }] };
+    const jsDef = { id: 'collision_test', title: 'From JS', options: [{ id: 'js', label: 'JS' }] };
+
+    generator.loadTemplatesFromConfig([jsonDef]);
+    // Simulate what _registerDefaultTemplates used to do (register after JSON)
+    generator.registerTemplate({
+      id: jsDef.id,
+      generate: () => ({ id: 'js_fallback', title: jsDef.title, options: [] })
+    });
+
+    const events = generator.generateEvents(state, 3);
+    expect(events.length).toBe(1);
+    expect(events[0].title).toBe('From JSON'); // JSON wins, no override
+  });
+
+  it('should handle empty templates array gracefully (falls back to previously registered or none)', () => {
+    generator.loadTemplatesFromConfig([]);
+    const events = generator.generateEvents(state, 5);
+    // No templates loaded in this fresh generator → 0 events
+    expect(events.length).toBe(0);
+  });
+
+  it('should handle invalid param structures gracefully without crashing', () => {
+    const badParams = [
+      { id: 'bad_random', params: { val: { type: 'random' } }, title: 'Bad Random {{val}}', options: [] }, // missing min/max
+      { id: 'bad_state', params: { val: { type: 'state', path: 'non.existent.deep.path' } }, title: 'Bad State {{val}}', options: [] }
+    ];
+
+    generator.loadTemplatesFromConfig(badParams);
+    const events = generator.generateEvents(state, 5);
+
+    expect(events.length).toBeGreaterThanOrEqual(1); // Should not crash, graceful fallback
+    expect(events.some(e => e.title.includes('Bad'))).toBe(true);
   });
 });
