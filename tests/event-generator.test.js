@@ -231,3 +231,107 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
     });
   });
 });
+
+/**
+ * Neue Tests für Issue #109: Config-Integration, hochwertige Beispiel-Templates
+ * und robuste Validierung in loadTemplatesFromConfig.
+ * Deckt Unit + Integration ab (auch wenn über ursprünglichen Scope hinaus).
+ */
+describe('EventGenerator – #109 Config-Integration & Beispiel-Templates', () => {
+  let generator;
+  let rng;
+  let state;
+
+  beforeEach(() => {
+    rng = createMockRng([0.4, 0.6, 0.2]);
+    state = createMockState();
+    generator = new EventGenerator(rng);
+  });
+
+  it('should warn on invalid defs (no id) but continue with valid ones (defensive validation #109)', () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const mixedDefs = [
+      { id: 'valid_one', title: 'Valid Template', options: [{ id: 'ok', label: 'OK' }] },
+      { /* missing id – should warn and skip */ },
+      { id: 'another_valid', flavorText: 'Only flavor', options: [] }
+    ];
+
+    generator.loadTemplatesFromConfig(mixedDefs);
+    const events = generator.generateEvents(state, 10);
+
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(events.some(e => e.title === 'Valid Template')).toBe(true);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Template ohne id übersprungen'));
+
+    warnSpy.mockRestore();
+  });
+
+  it('should correctly load and generate the new high-quality #109 templates (planet_anomaly_scan + board_audit_pressure)', () => {
+    const newHighQualityTemplates = [
+      {
+        id: 'planet_anomaly_scan',
+        category: 'exploration',
+        params: {
+          anomalyType: { type: 'random_from', values: ['ancient_ruins', 'exotic_minerals', 'hostile_fauna', 'derelict_ship'] },
+          reward: { type: 'random', min: 4500, max: 12500 }
+        },
+        conditions: {},
+        title: 'Planetare Anomalie entdeckt: {{anomalyType}}',
+        flavorText: 'Deine Sensoren schlagen bei {{anomalyType}} an.',
+        options: [
+          { id: 'investigate', label: 'Gründlich untersuchen', description: 'Erwarteter Ertrag: {{reward}} Cr.', effects: { company_capital: -2500, company_reputation: 5 } },
+          { id: 'quick_scan', label: 'Schnellen Scan', description: 'Moderater Ertrag.', effects: { company_capital: 3200 } },
+          { id: 'ignore', label: 'Ignorieren', effects: { board_confidence: 3 } }
+        ]
+      },
+      {
+        id: 'board_audit_pressure',
+        category: 'internal_politics',
+        params: { pressure: { type: 'random', min: 8, max: 22 } },
+        conditions: {},
+        title: 'Vorstand fordert Rechenschaft',
+        flavorText: 'Der Vorstand will Ergebnisse sehen.',
+        options: [
+          { id: 'cooperate', label: 'Voll kooperieren', effects: { corruption_score: -4, board_confidence: 6 } },
+          { id: 'deflect', label: 'Abwiegeln', effects: { audit_risk: 12, board_confidence: -3 } }
+        ]
+      }
+    ];
+
+    generator.loadTemplatesFromConfig(newHighQualityTemplates);
+    const events = generator.generateEvents(state, 6);
+
+    // planet_anomaly_scan
+    const anomalyEvent = events.find(e => e.id.startsWith('planet_anomaly_scan_'));
+    expect(anomalyEvent).toBeDefined();
+    expect(anomalyEvent.category).toBe('exploration');
+    expect(anomalyEvent.isGenerated).toBe(true);
+    expect(anomalyEvent.options.length).toBe(3);
+    expect(anomalyEvent.title).toMatch(/Planetare Anomalie entdeckt: (ancient_ruins|exotic_minerals|hostile_fauna|derelict_ship)/);
+
+    // board_audit_pressure
+    const auditEvent = events.find(e => e.id.startsWith('board_audit_pressure_'));
+    expect(auditEvent).toBeDefined();
+    expect(auditEvent.category).toBe('internal_politics');
+    expect(auditEvent.options.length).toBeGreaterThanOrEqual(2);
+    expect(auditEvent.title).toBe('Vorstand fordert Rechenschaft');
+  });
+
+  it('Integration: New #109 templates participate correctly in full generateEvents flow alongside existing ones', () => {
+    const realisticConfigTemplates = [
+      { id: 'blackmarket_dynamic_deal', conditions: { blackmarketAccess: true }, title: 'BM Deal', options: [{ id: 'a', label: 'Accept' }] },
+      { id: 'planet_anomaly_scan', title: 'Anomaly', options: [{ id: 'scan', label: 'Scan' }] },
+      { id: 'board_audit_pressure', title: 'Audit Pressure', options: [{ id: 'coop', label: 'Cooperate' }] }
+    ];
+
+    generator.loadTemplatesFromConfig(realisticConfigTemplates);
+    const events = generator.generateEvents(state, 5);
+
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(events.some(e => e.id.startsWith('planet_anomaly_scan_'))).toBe(true);
+    expect(events.some(e => e.id.startsWith('board_audit_pressure_'))).toBe(true);
+    // Existing one should still work
+    expect(events.some(e => e.id.startsWith('blackmarket_dynamic_deal_'))).toBe(true);
+  });
+});
