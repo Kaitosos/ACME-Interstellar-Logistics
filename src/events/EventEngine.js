@@ -8,9 +8,8 @@
  * JSON-Template-Support via EventGenerator.loadTemplatesFromConfig (Issue #107).
  * Config-Integration & Beispiel-Templates vollständig per #109.
  *
- * Wichtiger Hinweis zu Defaults: Die hochwertigen Beispiel-Templates (blackmarket_dynamic_deal, story_tag_opportunity, rival_pressure_event, corruption_escalation etc.)
- * werden jetzt ausschließlich über JSON (config/events/core/templates.json) bereitgestellt. JS-Defaults wurden entfernt, um Inkonsistenzen zu vermeiden.
- * JSON hat strikte Priorität. Der Generator fällt nur noch auf generische Fallbacks zurück, wenn keine JSON-Templates geladen wurden.
+ * Hinweis: Alle hochwertigen Beispiel-Templates werden ausschließlich über JSON (config/events/core/templates.json) bereitgestellt.
+ * JS-Defaults wurden entfernt (#109), um Inkonsistenzen zu vermeiden. JSON hat strikte Priorität.
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -35,27 +34,18 @@ export class EventEngine {
   }
 
   /**
-   * Lädt Templates aus Config (Issue #94 + #107).
-   * JSON-Templates werden zuerst geladen (deklarativer Designer-Weg).
-   * JS-Defaults für überlappende IDs wurden entfernt (#109 Review-Fix) – JSON ist jetzt die einzige Quelle für Beispiel-Templates.
+   * Lädt Templates aus Config (Issue #94 + #107 + #109 Review-Fix).
+   * JSON-Templates werden geladen – JS-Defaults für überlappende IDs wurden entfernt.
+   * JSON ist jetzt die einzige und wartbare Quelle für Beispiel-Templates.
    */
   _loadTemplatesFromConfig() {
     const configTemplates = this.eventsCfg.templates || [];
 
-    // JSON-Templates zuerst laden (neuer deklarativer Weg – Issue #107)
+    // JSON-Templates zuerst laden (deklarativer Designer-Weg)
     this.eventGenerator.loadTemplatesFromConfig(configTemplates);
 
-    // Keine duplizierenden JS-Defaults mehr für IDs, die in JSON existieren.
-    // Dies verhindert Inkonsistenzen in Texten, Effects und Params.
-    // JSON hat Priorität und ist die wartbare Single Source of Truth.
-    this._registerDefaultTemplates();
-  }
-
-  _registerDefaultTemplates() {
-    // Früher enthielt diese Methode duplizierende Definitionen für blackmarket_dynamic_deal, story_tag_opportunity etc.
-    // Diese wurden mit Issue #109 entfernt, da die JSON-Versionen in templates.json hochwertiger und konsistent sind.
-    // Die Methode bleibt als Platzhalter für zukünftige, wirklich einzigartige Fallback-Templates (die nicht in JSON existieren).
-    // Aktuell: Keine duplizierenden Registrationen mehr.
+    // Keine duplizierenden oder leeren JS-Default-Registrationen mehr.
+    // Dead-Code entfernt – JSON deckt alle relevanten Fälle ab.
   }
 
   checkTriggers() {
