@@ -124,7 +124,7 @@ function testEventScalabilityIndexes(t) {
   t.test('EventRegistry + Engine: Viele Events (Performance-Smoke) + Index-Nutzung', () => {
     const registry = new EventRegistry();
     const manyEvents = generateMockEvents(200, { seed: 123 });
-    registry.loadEvents(mockEvents);
+    registry.loadEvents(manyEvents);
 
     const engineState = {
       tradeRoutes: [{ from: 'p1', targetId: 'p2' }],
@@ -403,6 +403,21 @@ function testJsonTemplateLoadingAndIntegration(t) {
     const generated = generator.generateEvents({}, 5);
     assert.ok(generated.length >= 2, 'Auch minimale Defs erzeugen Events (Fallbacks)');
     assert.ok(generated.some(e => e.title.includes('Nur Title')), 'Fehlende Felder → Fallback');
+  });
+
+  t.test('Kollisions-Verhalten: Bei doppelter ID bleibt erstes Template erhalten (mit Warnung)', () => {
+    const mockRng = { next: () => 0.5 };
+    const generator = new EventGenerator(mockRng);
+
+    const def1 = { id: 'collision_test', title: 'First', options: [] };
+    const def2 = { id: 'collision_test', title: 'Second', options: [] };
+
+    generator.loadTemplatesFromConfig([def1, def2]);
+
+    const generated = generator.generateEvents({}, 5);
+    // Nur eines sollte generiert werden (das erste)
+    assert.ok(generated.length === 1, 'Nur ein Template bei Kollision aktiv');
+    assert.ok(generated[0].title.includes('First'), 'Erstes Template bleibt erhalten');
   });
 }
 
