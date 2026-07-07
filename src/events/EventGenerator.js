@@ -47,7 +47,7 @@ export class EventGenerator {
    * Unterstützt:
    * - params mit {min, max} für RNG oder feste Werte
    * - {{var}}-Interpolation in title und flavorText
-   * - einfache conditions (z.B. blackmarketAccess)
+   * - einfache conditions (z.B. blackmarketAccess, storyTag) – erweiterbar in Folge-Schritt
    * - options direkt aus JSON
    */
   loadTemplatesFromConfig(templateDefs = []) {
@@ -63,8 +63,12 @@ export class EventGenerator {
 
   /** @private */
   _generateFromJsonDef(def, state, rng) {
-    // Einfache Condition-Prüfung (erweiterbar, nur gängige Fälle für Step 1)
+    // Einfache Condition-Prüfung (Step 1 – minimal erweitert für bessere Abdeckung)
+    // Volle generalisierte Condition-Engine ist Folge-Thema
     if (def.conditions?.blackmarketAccess && !state.blackmarketMetrics?.access) {
+      return null;
+    }
+    if (def.conditions?.storyTag && typeof state.hasStoryTag === 'function' && !state.hasStoryTag(def.conditions.storyTag)) {
       return null;
     }
 
