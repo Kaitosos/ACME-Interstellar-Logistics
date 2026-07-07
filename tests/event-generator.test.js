@@ -80,6 +80,22 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
       expect(event.title).toMatch(/Offer from (yakuza|corp|merchants)/);
     });
 
+    it('should safely handle empty random_from array (values: []) without leaking object', () => {
+      const def = {
+        id: 'test_empty_random_from',
+        params: {
+          faction: { type: 'random_from', values: [] }
+        },
+        title: 'Faction: {{faction}}'
+      };
+      const event = generator.generateFromTemplate(def, state, rng);
+
+      expect(event).not.toBeNull();
+      // Should not contain the object stringified
+      expect(event.title).not.toContain('random_from');
+      expect(event.title).toBe('Faction: '); // falls back to empty
+    });
+
     it('should support {type: "state"} param and read from state', () => {
       const def = {
         id: 'test_state',
@@ -101,6 +117,17 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
       };
       const event = generator.generateFromTemplate(def, restrictedState, rng);
       expect(event).toBeNull();
+    });
+
+    it('should treat conditions: { blackmarketAccess: false } as no restriction (pass-through)', () => {
+      const def = {
+        id: 'test_condition_false',
+        conditions: { blackmarketAccess: false },
+        title: 'Always allowed'
+      };
+      const event = generator.generateFromTemplate(def, state, rng);
+      expect(event).not.toBeNull();
+      expect(event.title).toBe('Always allowed');
     });
 
     it('should return null when storyTag condition is not met', () => {
