@@ -1,6 +1,10 @@
 {
   "_schema": "event_templates_v1",
-  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107 + #108). Designer können title, flavorText, params, conditions und options per JSON definieren. {{var}} wird automatisch interpoliert. Params unterstützen: {min,max} / {type:'random'}, {type:'random_from', values:[]}, {type:'state', path:'...'}. Conditions: blackmarketAccess, storyTag (erweiterbar via _evaluateCondition).\n\nFuture (Folge-Themen):\n- manifest.json für Template-Pfade aktualisieren\n- separates JSON-Schema-File\n- vollständige Condition-Engine (nicht nur hardcoded)",
+  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107 + #108 + #109). Designer können title, flavorText, params, conditions und options per JSON definieren. {{var}} wird automatisch interpoliert. Params unterstützen: {type:'random', min, max}, {type:'random_from', values:[]}, {type:'state', path:'...'}. Conditions: blackmarketAccess, storyTag (sicher erweiterbar via _evaluateCondition in EventGenerator).
+
+Templates werden automatisch beim Load via manifest.json → EventLoader → ConfigLoader → EventEngine._loadTemplatesFromConfig → EventGenerator.loadTemplatesFromConfig registriert. JSON-Templates haben Priorität vor JS-Defaults (Collision-Handling).
+
+Vollständig integriert und produktiv nutzbar per #109. Beispiele abgedeckt: Blackmarket, Story, Internal Politics, Personal/Corruption, Faction/Trade, Exploration/Planet-spezifisch, Audit/Board.",
   "templates": [
     {
       "id": "blackmarket_dynamic_deal",
@@ -60,6 +64,37 @@
       "options": [
         { "id": "accept", "label": "Annehmen", "description": "Nimm das Angebot von {{faction}} an.", "effects": { "company_capital": 5000 } },
         { "id": "decline", "label": "Ablehnen", "description": "Lieber nicht.", "effects": {} }
+      ]
+    },
+    {
+      "id": "planet_anomaly_scan",
+      "category": "exploration",
+      "params": {
+        "anomalyType": { "type": "random_from", "values": ["ancient_ruins", "exotic_minerals", "hostile_fauna", "derelict_ship"] },
+        "reward": { "type": "random", "min": 4500, "max": 12500 }
+      },
+      "conditions": {},
+      "title": "Planetare Anomalie entdeckt: {{anomalyType}}",
+      "flavorText": "Deine Sensoren schlagen bei {{anomalyType}} an. Hohes Potenzial – aber auch Risiken für Crew und Ruf.",
+      "options": [
+        { "id": "investigate", "label": "Gründlich untersuchen", "description": "Ressourcen investieren. Erwarteter Ertrag: {{reward}} Cr.", "effects": { "company_capital": -2500, "company_reputation": 5 } },
+        { "id": "quick_scan", "label": "Schnellen Scan durchführen", "description": "Geringeres Risiko, moderater Ertrag.", "effects": { "company_capital": 3200 } },
+        { "id": "ignore", "label": "Ignorieren", "description": "Sicherheit geht vor.", "effects": { "board_confidence": 3 } }
+      ]
+    },
+    {
+      "id": "board_audit_pressure",
+      "category": "internal_politics",
+      "params": {
+        "pressure": { "type": "random", "min": 8, "max": 22 }
+      },
+      "conditions": {},
+      "title": "Vorstand fordert Rechenschaft",
+      "flavorText": "Die letzten Entscheidungen haben Aufmerksamkeit erregt. Der Vorstand will Ergebnisse sehen – oder Konsequenzen.",
+      "options": [
+        { "id": "cooperate", "label": "Voll kooperieren", "description": "Transparenz zeigen. Korruption sinkt leicht.", "effects": { "corruption_score": -4, "board_confidence": 6 } },
+        { "id": "deflect", "label": "Abwiegeln", "description": "Kurzfristig ruhig, aber riskant.", "effects": { "audit_risk": 12, "board_confidence": -3 } },
+        { "id": "bribe_influence", "label": "Einfluss geltend machen", "description": "Kostenintensiv, aber effektiv.", "effects": { "company_capital": -6500, "board_confidence": 8, "corruption_score": 3 } }
       ]
     }
   ]

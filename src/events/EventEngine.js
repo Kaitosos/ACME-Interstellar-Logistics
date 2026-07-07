@@ -6,6 +6,10 @@
  * Maximale Nutzung der Condition-Indizes (Issue #96).
  * CandidateCollector eingeführt + _getIndexedCandidates vereinfacht (Issue #103).
  * JSON-Template-Support via EventGenerator.loadTemplatesFromConfig (Issue #107).
+ * Config-Integration & Beispiel-Templates vollständig per #109.
+ *
+ * Hinweis: Alle hochwertigen Beispiel-Templates werden ausschließlich über JSON (config/events/core/templates.json) bereitgestellt.
+ * JS-Defaults wurden entfernt (#109), um Inkonsistenzen zu vermeiden. JSON hat strikte Priorität.
  */
 import { EventRegistry } from './EventRegistry.js';
 import { EventGenerator } from './EventGenerator.js';
@@ -30,120 +34,18 @@ export class EventEngine {
   }
 
   /**
-   * Lädt Templates aus Config (Issue #94 + #107).
-   * JSON-Templates werden zuerst geladen (deklarativer Designer-Weg).
-   * JS-Defaults nur für IDs, die noch nicht existieren → JSON hat Priorität.
+   * Lädt Templates aus Config (Issue #94 + #107 + #109 Review-Fix).
+   * JSON-Templates werden geladen – JS-Defaults für überlappende IDs wurden entfernt.
+   * JSON ist jetzt die einzige und wartbare Quelle für Beispiel-Templates.
    */
   _loadTemplatesFromConfig() {
     const configTemplates = this.eventsCfg.templates || [];
 
-    // JSON-Templates zuerst laden (neuer deklarativer Weg – Issue #107)
+    // JSON-Templates zuerst laden (deklarativer Designer-Weg)
     this.eventGenerator.loadTemplatesFromConfig(configTemplates);
 
-    // JS-Defaults nur registrieren, wenn ID noch nicht vorhanden.
-    // Dadurch haben JSON-Templates Priorität (gewolltes Designer-Friendly-Verhalten).
-    this._registerDefaultTemplates();
-  }
-
-  _registerDefaultTemplates() {
-    // Original blackmarket + 3 weitere sinnvolle Templates (Issue #94)
-    this.eventGenerator.registerTemplate({
-      id: 'blackmarket_dynamic_deal',
-      generate: (state, rng) => {
-        if (!state.blackmarketMetrics?.access) return null;
-        const dealValue = Math.floor(rng.next() * 15000) + 5000;
-        const idSuffix = Math.floor(rng.next() * 1000000);
-        return {
-          id: `generated_bm_deal_${idSuffix}`,
-          title: 'Dynamischer Schwarzmarkt-Deal',
-          flavorText: `Ein Kontakt bietet seltene Ware im Wert von ${dealValue} Cr an. Risiko hoch, aber lohnend.`,
-          options: [
-            {
-              id: 'accept',
-              label: 'Annehmen',
-              description: 'Zahle und nimm die Ware.',
-              effects: { company_capital: -dealValue * 0.8, corruption_score: 5 }
-            },
-            {
-              id: 'decline',
-              label: 'Ablehnen',
-              description: 'Sicherheit geht vor.',
-              effects: { board_confidence: 3 }
-            }
-          ],
-          category: 'blackmarket',
-          isGenerated: true
-        };
-      }
-    });
-
-    // Weitere Templates (vereinfacht, aber funktional)
-    this.eventGenerator.registerTemplate({
-      id: 'story_tag_opportunity',
-      generate: (state, rng) => {
-        if (typeof state.hasStoryTag !== 'function' || !state.hasStoryTag('yakuza_warning_ignored')) return null;
-        const idSuffix = Math.floor(rng.next() * 1000000);
-        return {
-          id: `generated_story_${idSuffix}`,
-          title: 'Gelegenheit aus vergangenen Taten',
-          flavorText: 'Deine früheren Entscheidungen öffnen neue Türen – oder Fallen.',
-          options: [{
-            id: 'exploit',
-            label: 'Ausnutzen',
-            effects: { company_capital: 12000, corruption_score: 3 }
-          }],
-          category: 'story',
-          isGenerated: true
-        };
-      }
-    });
-
-    this.eventGenerator.registerTemplate({
-      id: 'rival_pressure_event',
-      generate: (state, rng) => {
-        if (!state.npcs || state.npcs.filter(n => n.ambition > 60).length === 0) return null;
-        const idSuffix = Math.floor(rng.next() * 1000000);
-        return {
-          id: `generated_rival_${idSuffix}`,
-          title: 'Interner Druck von Rivalen',
-          flavorText: 'Ein Manager fordert mehr Einfluss.',
-          options: [{
-            id: 'concede',
-            label: 'Zugestehen',
-          effects: { board_confidence: -5, company_reputation: 2 }
-          }],
-          category: 'internal_politics',
-          isGenerated: true
-        };
-      }
-    });
-
-    this.eventGenerator.registerTemplate({
-      id: 'corruption_escalation',
-      generate: (state, rng) => {
-        if ((state.player?.corruptionScore || 0) < 30) return null;
-        const idSuffix = Math.floor(rng.next() * 1000000);
-        return {
-          id: `generated_corrupt_${idSuffix}`,
-          title: 'Korruption eskaliert',
-          flavorText: 'Deine Entscheidungen fordern ihren Tribut.',
-          options: [{
-            id: 'embrace',
-            label: 'Akzeptieren',
-            effects: { corruption_score: 8, company_capital: 8000 }
-          }],
-          category: 'personal',
-          isGenerated: true
-        };
-      }
-    });
-  }
-
-  _createTemplateFromConfig(tmplDef) {
-    // Deprecated (Issue #107): Logic moved to EventGenerator.loadTemplatesFromConfig for cleaner separation.
-    // Kept for backward compat in case external code calls it.
-    if (!tmplDef || !tmplDef.id) return null;
-    return null;
+    // Keine duplizierenden oder leeren JS-Default-Registrationen mehr.
+    // Dead-Code entfernt – JSON deckt alle relevanten Fälle ab.
   }
 
   checkTriggers() {
