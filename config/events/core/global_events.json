@@ -1,8 +1,231 @@
 {
   "_schema": "event",
   "_version": 1,
-  "_description": "Zentrales Event-Archiv. JEDES Event hier. Trigger conditions nutzen Metriken wie blackmarket_deals_with_faction, story_tags, corruption_score, board_confidence etc. Risk Rolls nutzen SeededRNG.",
+  "_description": "Zentrales Event-Archiv. JEDES Event hier. Trigger conditions nutzen Metriken wie blackmarket_deals_with_faction, story_tags, corruption_score, board_confidence etc. Risk Rolls nutzen SeededRNG. Tutorial-Events für Onboarding Phase 1 (neuer Manager im neuen Sonnensystem) hinzugefügt.",
   "entries": [
+    {
+      "id": "tutorial_01_welcome_video",
+      "title": "ACME Executive Onboarding Video 01: Willkommen im neuen Sonnensystem",
+      "category": "tutorial",
+      "severity": "low",
+      "flavor_text": "[ACME Corporate Training Video – Pflichtmodul für neue Führungskräfte]\n\nSehr geehrter neuer Executive,\n\nWillkommen bei ACME Interstellar Logistics. Sie wurden ausgewählt, um unser neues Sonnensystem profitabel zu erschließen. Der Vorstand erwartet von Ihnen Initiative, Ergebnisse und vor allem: Diskretion.\n\nAls Einstieg steht Ihnen ab sofort die 'Optimierungsquote' zur Verfügung. Diese Maßnahme dient der Steigerung Ihrer persönlichen Leistungsbereitschaft und wird vom Vorstand ausdrücklich begrüßt. Je höher die Quote, desto höher Ihr persönlicher Ertrag. Gleichzeitig steigt das Risiko einer 'Synergie-Review'.\n\nDer Vorstand empfiehlt eine ausgewogene Nutzung. Übermäßige Zurückhaltung kann als mangelnde Leistungsbereitschaft interpretiert werden.",
+      "trigger_conditions": {
+        "round_min": 1,
+        "round_max": 1,
+        "story_tag_not_exists": "acme_new_system_onboarding_completed"
+      },
+      "tutorial_properties": {
+        "priority": 100,
+        "forced": true,
+        "shows_training_module": "module_embezzlement_basics",
+        "unlocks_feature": "embezzlement_slider",
+        "completion_tag": "tutorial_step_01_done",
+        "skip_in_senior_mode": true
+      },
+      "options": [
+        {
+          "id": "high_initiative",
+          "label": "15% – Der Vorstand schätzt Initiative",
+          "description": "Zeigen Sie, dass Sie bereit sind, Verantwortung zu übernehmen.",
+          "effects": {
+            "set_story_tag": "tutorial_step_01_done",
+            "corruption_score": 12
+          },
+          "flavor_result": "Ausgezeichnet. Der Vorstand hat Ihre Quote notiert. Erwartungen wurden erfüllt."
+        },
+        {
+          "id": "balanced_start",
+          "label": "7% – Ein professioneller Einstieg",
+          "description": "Sicherheit geht vor. Der Vorstand respektiert auch Zurückhaltung – solange Ergebnisse folgen.",
+          "effects": {
+            "set_story_tag": "tutorial_step_01_done",
+            "board_confidence": 6
+          },
+          "flavor_result": "Solide Wahl. Der Vorstand schätzt Führungskräfte, die langfristig denken."
+        }
+      ]
+    },
+    {
+      "id": "tutorial_02_npc_video",
+      "title": "ACME Executive Onboarding Video 02: Führung von Schlüsselpersonal",
+      "category": "tutorial",
+      "severity": "low",
+      "flavor_text": "[ACME Corporate Training Video – Pflichtmodul]\n\nIhre unterstellten Manager sind wertvolle Ressourcen. Gleichzeitig sind sie auch potenzielle Risikofaktoren. Ein Manager mit hoher Ambition und geringer Loyalität kann die Unternehmensziele gefährden – oder sie auf innovative Weise vorantreiben.\n\nEmpfohlene Maßnahmen:\n• Regelmäßige 'Vertrauliche Abstimmungen' (auch bekannt als Investition in Loyalität)\n• Gezielte 'Strategische Personalmaßnahmen' bei abweichendem Verhalten\n• Aufbau von belastbaren Beziehungsstrukturen\n\nDer Vorstand beobachtet Ihr Führungsverhalten mit Interesse. Bitte dokumentieren Sie alle relevanten Interaktionen in den dafür vorgesehenen Systemen.",
+      "trigger_conditions": {
+        "round_min": 2,
+        "round_max": 2,
+        "story_tag_exists": "tutorial_step_01_done",
+        "story_tag_not_exists": "acme_new_system_onboarding_completed"
+      },
+      "tutorial_properties": {
+        "priority": 95,
+        "forced": true,
+        "shows_training_module": "module_npc_management",
+        "unlocks_feature": "npc_panel",
+        "completion_tag": "tutorial_step_02_done",
+        "skip_in_senior_mode": true
+      },
+      "options": [
+        {
+          "id": "build_loyalty",
+          "label": "In Loyalität investieren (Bestechung)",
+          "description": "Eine kleine Investition sichert langfristige Ergebnisse.",
+          "costs": {
+            "player_wealth": 15000
+          },
+          "effects": {
+            "set_story_tag": "tutorial_step_02_done",
+            "npc_loyalty_increase": 20
+          },
+          "flavor_result": "Der Manager fühlt sich wertgeschätzt. Er wird Ihre Interessen etwas stärker vertreten. Der Vorstand sieht das als effiziente Personalentwicklung."
+        },
+        {
+          "id": "observe_first",
+          "label": "Zuerst beobachten und dokumentieren",
+          "description": "Vorsicht ist besser als späterer Ärger.",
+          "effects": {
+            "set_story_tag": "tutorial_step_02_done",
+            "board_confidence": 4
+          },
+          "flavor_result": "Kluge Zurückhaltung. Der Vorstand bevorzugt Führungskräfte, die Risiken nicht unnötig eingehen."
+        }
+      ]
+    },
+    {
+      "id": "tutorial_03_blackmarket_video",
+      "title": "ACME Executive Onboarding Video 03: Alternative Wertschöpfungsketten",
+      "category": "tutorial",
+      "severity": "medium",
+      "flavor_text": "[ACME Corporate Training Video – Pflichtmodul]\n\nIn bestimmten Märkten kann es vorkommen, dass die offiziellen Handelskanäle nicht die optimale Rendite erzielen. In solchen Fällen bietet sich die Nutzung 'alternativer Beschaffungsketten' an.\n\nDiese Maßnahme ist mit erhöhten Risiken verbunden, bietet jedoch auch deutlich höhere Erträge. Der Vorstand sieht diese Option als legitimes Instrument der Marktanpassung an.\n\nBitte beachten Sie:\n• Die Nutzung alternativer Kanäle sollte diskret erfolgen.\n• Wiederholte Nutzung kann zu erhöhter Aufmerksamkeit führen.\n• Bei Fragen wenden Sie sich bitte an Ihre vorgesetzte Stelle – oder auch nicht.\n\nDer Vorstand empfiehlt eine ausgewogene Nutzung dieser Option. Zu viel Zurückhaltung wirkt unprofessionell.",
+      "trigger_conditions": {
+        "round_min": 3,
+        "round_max": 3,
+        "story_tag_exists": "tutorial_step_02_done",
+        "story_tag_not_exists": "acme_new_system_onboarding_completed"
+      },
+      "tutorial_properties": {
+        "priority": 90,
+        "forced": true,
+        "shows_training_module": "module_blackmarket_strategies",
+        "unlocks_feature": "black_market_option",
+        "completion_tag": "tutorial_step_03_done",
+        "skip_in_senior_mode": true
+      },
+      "options": [
+        {
+          "id": "test_alternative",
+          "label": "Alternative Kette testen (erster Schwarzmarkt-Deal)",
+          "description": "Ein diskreter Testlauf. Der Vorstand erwartet Ergebnisse.",
+          "costs": {
+            "company_capital": 25000
+          },
+          "effects": {
+            "set_story_tag": "tutorial_step_03_done",
+            "corruption_score": 8,
+            "blackmarket_risk_level": 10
+          },
+          "flavor_result": "Der Deal läuft reibungslos. Der Gewinn ist spürbar höher. Der Vorstand wird zufrieden sein – solange niemand Fragen stellt."
+        },
+        {
+          "id": "official_only",
+          "label": "Bei offiziellen Kanälen bleiben",
+          "description": "Sicherheit hat Vorrang. Der Vorstand respektiert Compliance – bis die Zahlen leiden.",
+          "effects": {
+            "set_story_tag": "tutorial_step_03_done",
+            "board_confidence": 8
+          },
+          "flavor_result": "Eine ehrenwerte Entscheidung. Der Vorstand notiert Ihre Compliance. Er wird sie sich merken – für später."
+        }
+      ]
+    },
+    {
+      "id": "tutorial_04_risk_video",
+      "title": "ACME Executive Onboarding Video 04: Risikomanagement & Reputationsschutz",
+      "category": "tutorial",
+      "severity": "medium",
+      "flavor_text": "[ACME Corporate Training Video – Pflichtmodul]\n\nIm Laufe einer erfolgreichen Karriere kann es zu 'persönlichen Herausforderungen' kommen. Diese sind in der Regel das Ergebnis von Initiative und unternehmerischem Denken.\n\nWichtig ist der professionelle Umgang mit solchen Situationen. Der Vorstand schätzt Führungskräfte, die in der Lage sind, Risiken zu managen – und diese gegebenenfalls elegant zu externalisieren.\n\nEmpfohlene Vorgehensweise:\n• Frühzeitige Identifikation potenzieller Risiken\n• Aufbau von belastbaren Beziehungsnetzwerken als Absicherung\n• Gezielte Nutzung von 'Strategischen Personalmaßnahmen' bei Bedarf\n\nDer Vorstand erwartet von Ihnen, dass Sie Risiken nicht nur eingehen, sondern diese auch verantwortungsvoll managen. Eine 'persönliche Herausforderung', die die Firma erreicht, ist eine 'persönliche Herausforderung', die Sie nicht ausreichend gemanagt haben.",
+      "trigger_conditions": {
+        "round_min": 4,
+        "round_max": 4,
+        "story_tag_exists": "tutorial_step_03_done",
+        "story_tag_not_exists": "acme_new_system_onboarding_completed"
+      },
+      "tutorial_properties": {
+        "priority": 85,
+        "forced": true,
+        "shows_training_module": "module_risk_and_scandal_management",
+        "completion_tag": "tutorial_step_04_done",
+        "skip_in_senior_mode": true
+      },
+      "options": [
+        {
+          "id": "proactive_management",
+          "label": "Proaktiv handeln und Netzwerke stärken",
+          "description": "Frühzeitig Beziehungen pflegen, bevor Probleme entstehen.",
+          "costs": {
+            "player_wealth": 22000
+          },
+          "effects": {
+            "set_story_tag": "tutorial_step_04_done",
+            "personal_reputation": 10,
+            "audit_risk": -8
+          },
+          "flavor_result": "Ihre vorausschauende Personalpolitik wird intern positiv vermerkt. Der Vorstand schläft ruhiger."
+        },
+        {
+          "id": "reactive_approach",
+          "label": "Reaktiv agieren, wenn es nötig wird",
+          "description": "Manche Dinge lösen sich von selbst – oder auch nicht.",
+          "effects": {
+            "set_story_tag": "tutorial_step_04_done",
+            "board_confidence": -3
+          },
+          "flavor_result": "Der Vorstand bevorzugt Führungskräfte, die Probleme nicht erst entstehen lassen. Aber er respektiert auch Pragmatismus."
+        }
+      ]
+    },
+    {
+      "id": "tutorial_05_completion_transition",
+      "title": "ACME Executive Onboarding Video 05: Ihre Rolle bei der Erschließung des neuen Systems",
+      "category": "tutorial",
+      "severity": "low",
+      "flavor_text": "[ACME Corporate Training Video – Abschlussmodul]\n\nSie haben die Grundlagen der profitablen Erschließung unseres neuen Sonnensystems kennengelernt. Der Vorstand ist zuversichtlich, dass Sie die richtigen Entscheidungen treffen werden – im Interesse der Firma und Ihrer persönlichen Entwicklung.\n\nVon nun an gelten die normalen Richtlinien. Der Vorstand wird Ihre Leistung weiterhin genau beobachten. Erfolge werden honoriert. Fehltritte werden dokumentiert.\n\nViel Erfolg bei Ihrer Mission. ACME zählt auf Sie.",
+      "trigger_conditions": {
+        "round_min": 4,
+        "round_max": 5,
+        "story_tag_exists": "tutorial_step_04_done",
+        "story_tag_not_exists": "acme_new_system_onboarding_completed"
+      },
+      "tutorial_properties": {
+        "priority": 80,
+        "forced": true,
+        "completion_tag": "acme_new_system_onboarding_completed",
+        "skip_in_senior_mode": true
+      },
+      "options": [
+        {
+          "id": "accept_mission",
+          "label": "Die Mission annehmen und das System profitabel machen",
+          "description": "Ich bin bereit. ACME wird profitabel.",
+          "effects": {
+            "set_story_tag": "acme_new_system_onboarding_completed",
+            "board_confidence": 10,
+            "company_reputation": 5
+          },
+          "flavor_result": "Der Vorstand ist zufrieden. Die eigentliche Arbeit beginnt jetzt. Viel Erfolg, Executive."
+        },
+        {
+          "id": "request_clarification",
+          "label": "Noch eine letzte Frage stellen (zur Dokumentation)",
+          "description": "Immer besser, alles schriftlich zu haben.",
+          "effects": {
+            "set_story_tag": "acme_new_system_onboarding_completed",
+            "board_confidence": 5
+          },
+          "flavor_result": "Eine gute Angewohnheit. Der Vorstand schätzt dokumentierte Sorgfalt. Die Akte wird entsprechend ergänzt."
+        }
+      ]
+    },
     {
       "id": "event_tax_audit_neo_tokyo",
       "title": "Die Steuerfahnder von Neo-Tokyo",
@@ -132,7 +355,8 @@
           "label": "Einen 'Respektbeitrag' leisten",
           "description": "Manchmal muss man investieren, um weiter investieren zu dürfen.",
           "costs": { "company_capital": 68000 },
-          "effects": { "blackmarket_risk_level": -12, "faction_relation_yakuza_neo_tokyo": 8 },
+          "effects": {
+            "blackmarket_risk_level": -12, "faction_relation_yakuza_neo_tokyo": 8 },
           "flavor_result": "Die Yakuza nehmen das Geld dankend an. Fürs Erste. Aber sie merken sich Gesichter."
         },
         {
@@ -172,7 +396,7 @@
           "label": "Die Gerüchte für sich nutzen",
           "description": "Manchmal ist der beste Schutz die beste Verteidigung – oder die beste Erpressung.",
           "effects": { "set_story_tag": "rumor_weaponized", "corruption_score": 9 },
-          "flavor_result": "Sie lassen durchblicken, dass Sie Beweise haben. Plötzlich sind alle sehr diskret. Aber das Schweigen hat einen Preis."
+          "flavor_result": "Sie lassen durchblicken, dass Sie Beweise haben. Plötzlich sind alle sehr diskret. Aber das Schweisen hat einen Preis."
         }
       ]
     },
@@ -193,7 +417,8 @@
           "label": "Den Rivalen bestechen",
           "description": "Geld löst viele Probleme. Manchmal auch dieses.",
           "costs": { "player_wealth": 75000 },
-          "effects": { "npc_loyalty_increase": 15, "board_confidence": -4 },
+          "effects": {
+            "npc_loyalty_increase": 15, "board_confidence": -4 },
           "flavor_result": "Der Rivale nimmt das Geld. Und wartet auf die nächste Gelegenheit. So funktioniert die Firma."
         },
         {
@@ -201,7 +426,8 @@
           "label": "Den Rivalen zuerst entlarven",
           "description": "Der Beste Angriff ist die beste Verteidigung. Besonders wenn man Beweise hat.",
           "requirements": { "dirt_on_rival_min": 25 },
-          "effects": { "rival_demoted": true, "board_confidence": 8, "company_reputation": -6 },
+          "effects": {
+            "rival_demoted": true, "board_confidence": 8, "company_reputation": -6 },
           "flavor_result": "Der Rivale wird versetzt. Auf einen Eisplaneten. Sie haben gewonnen – diesmal. Aber die Firma vergisst nie."
         }
       ]
