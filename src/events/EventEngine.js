@@ -59,6 +59,9 @@ export class EventEngine {
     collector.addFromRivals();
     collector.addFromStoryTags();
     collector.addFromThresholds();
+    if (typeof collector.addFromGlobalsAndTutorials === 'function') {
+      collector.addFromGlobalsAndTutorials();
+    }
 
     const candidates = collector.getUniqueEvents();
 
@@ -68,6 +71,9 @@ export class EventEngine {
       if (conds.planet_id && !relevantPlanetIds.has(conds.planet_id)) {
         continue;
       }
+      if (this.state.seniorMode && ev.tutorial_properties?.skip_in_senior_mode) {
+        continue;
+      }
       if (this._evaluateCondition(conds)) {
         active.push({
           id: ev.id,
@@ -75,7 +81,8 @@ export class EventEngine {
           flavorText: ev.flavor_text,
           options: ev.options,
           triggerReason: 'conditions_met',
-          category: ev.category
+          category: ev.category,
+          tutorial_properties: ev.tutorial_properties
         });
       }
     }
@@ -89,6 +96,13 @@ export class EventEngine {
         this.eventRegistry.addEvent(g);
       }
     }
+
+    // Sort active events by priority (higher priority first)
+    active.sort((a, b) => {
+      const prioA = a.tutorial_properties?.priority || 0;
+      const prioB = b.tutorial_properties?.priority || 0;
+      return prioB - prioA;
+    });
 
     this.state.activeEvents = active.slice(0, 3);
     return this.state.activeEvents;
@@ -121,6 +135,18 @@ export class EventEngine {
   }
 
   _evaluateCondition(conds = {}) {
+    if (conds.round_min !== undefined) {
+      if (this.state.round < conds.round_min) return false;
+    }
+    if (conds.round_max !== undefined) {
+      if (this.state.round > conds.round_max) return false;
+    }
+    if (conds.story_tag_not_exists != null) {
+      if (typeof conds.story_tag_not_exists === 'string' && conds.story_tag_not_exists.length > 0) {
+        if (this.state.hasStoryTag(conds.story_tag_not_exists)) return false;
+      }
+    }
+
     // Defensive Zugriffe (Issue #96 PR-Review) – identisch zu _getIndexedCandidates
     // Verhindert Runtime-Crash bei partialem State (Init, Tests, zukünftige Änderungen)
     if (conds.blackmarket_deals_with_faction_min) {
@@ -215,6 +241,22 @@ export class EventEngine {
     }
 
     this.eventBus.emit('event:executed', { eventId, optionId, result });
+
+    if (ev.tutorial_properties) {
+      const tp = ev.tutorial_properties;
+      if (tp.unlocks_feature) {
+        if (!this.state.unlockedFeatures.includes(tp.unlocks_feature)) {
+          this.state.unlockedFeatures.push(tp.unlocks_feature);
+          this.eventBus.emit('onboarding:featureUnlocked', { feature: tp.unlocks_feature });
+        }
+      }
+      if (tp.completion_tag) {
+        this.state.addStoryTag(tp.completion_tag);
+      }
+      if (tp.shows_training_module) {
+        result.shows_training_module = tp.shows_training_module;
+      }
+    }
 
     // executeEvent entfernt das Event bewusst aus der Registry (One-Shot-Semantik / Consumable).
     // Sowohl generated als auch statische Events (aus loadEvents() im Constructor) sind nach Ausführung

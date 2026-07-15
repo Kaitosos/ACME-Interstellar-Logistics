@@ -1,10 +1,6 @@
 {
   "_schema": "event_templates_v1",
-  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107 + #108 + #109). Designer können title, flavorText, params, conditions und options per JSON definieren. {{var}} wird automatisch interpoliert. Params unterstützen: {type:'random', min, max}, {type:'random_from', values:[]}, {type:'state', path:'...'}. Conditions: blackmarketAccess, storyTag (sicher erweiterbar via _evaluateCondition in EventGenerator).
-
-Templates werden automatisch beim Load via manifest.json → EventLoader → ConfigLoader → EventEngine._loadTemplatesFromConfig → EventGenerator.loadTemplatesFromConfig registriert. JSON-Templates haben Priorität vor JS-Defaults (Collision-Handling).
-
-Vollständig integriert und produktiv nutzbar per #109. Beispiele abgedeckt: Blackmarket, Story, Internal Politics, Personal/Corruption, Faction/Trade, Exploration/Planet-spezifisch, Audit/Board.",
+  "_description": "Deklaratives JSON-Format für prozedurale Events (Issue #107 + #108 + #109). Designer können title, flavorText, params, conditions und options per JSON definieren. {{var}} wird automatisch interpoliert. Params unterstützen: {type:'random', min, max}, {type:'random_from', values:[]}, {type:'state', path:'...'}. Conditions: blackmarketAccess, storyTag (sicher erweiterbar via _evaluateCondition in EventGenerator).\n\nTemplates werden automatisch beim Load via manifest.json → EventLoader → ConfigLoader → EventEngine._loadTemplatesFromConfig → EventGenerator.loadTemplatesFromConfig registriert. JSON-Templates haben Priorität vor JS-Defaults (Collision-Handling).\n\nVollständig integriert und produktiv nutzbar per #109. Beispiele abgedeckt: Blackmarket, Story, Internal Politics, Personal/Corruption, Faction/Trade, Exploration/Planet-spezifisch, Audit/Board.",
   "templates": [
     {
       "id": "blackmarket_dynamic_deal",

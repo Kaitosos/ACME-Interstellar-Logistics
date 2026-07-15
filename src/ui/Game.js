@@ -192,7 +192,16 @@ export class Game {
     if (targetSel) targetSel.addEventListener('change', () => this.routePlanner?.updatePreview());
 
     const fromSel = document.getElementById('route-from');
-    if (fromSel) fromSel.addEventListener('change', () => this.routePlanner?.updatePreview());
+    if (fromSel) {
+      fromSel.addEventListener('change', () => {
+        const selectedId = fromSel.value;
+        const planet = this.state.universe?.planets?.find(p => p.id === selectedId);
+        if (planet) {
+          this._populateRouteTargetSelect(planet);
+        }
+        this.routePlanner?.updatePreview();
+      });
+    }
   }
 
   _isValidPhaseTransition(targetPhase) {
@@ -253,6 +262,28 @@ export class Game {
     this._showToast(`Planet ${planet.name} ausgewählt. Jetzt Ziel wählen und Route erstellen.`, 'info');
   }
 
+  _populatePlanetSelects() {
+    const fromSel = document.getElementById('route-from');
+    if (!fromSel) return;
+
+    // Only populate if it hasn't been populated yet to avoid resetting selection on every renderAll()
+    if (fromSel.children.length > 0) return;
+
+    const planets = this.state.universe?.planets || [];
+    planets.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      fromSel.appendChild(opt);
+    });
+
+    if (planets.length > 0) {
+      const firstPlanet = planets[0];
+      this.selectedPlanetForRoute = firstPlanet.id;
+      this._populateRouteTargetSelect(firstPlanet);
+    }
+  }
+
   _populateRouteTargetSelect(planet) {
     const sel = document.getElementById('route-target');
     if (!sel) return;
@@ -270,7 +301,7 @@ export class Game {
       sel.appendChild(opt);
     });
 
-    if (planet.attributes.hasBlackmarket) {
+    if (planet.attributes.hasBlackmarket && this.state?.unlockedFeatures?.includes('black_market_option')) {
       const optB = document.createElement('option');
       optB.value = `${planet.id}|blackmarket`;
       optB.textContent = `🕶️ Schwarzmarkt von ${planet.name}`;
@@ -315,6 +346,27 @@ export class Game {
 
     if (this.starMap && this.state?.universe?.planets) {
       this.starMap.render(this.state.universe.planets, this.state.tradeRoutes || []);
+    }
+
+    // Apply progressive disclosure visibility toggles
+    const npcContainer = document.getElementById('npc-card-container');
+    if (npcContainer) {
+      if (this.state?.unlockedFeatures?.includes('npc_panel')) {
+        npcContainer.classList.remove('hidden');
+      } else {
+        npcContainer.classList.add('hidden');
+      }
+    }
+
+    const embContainer = document.getElementById('route-embezzlement-container');
+    if (embContainer) {
+      if (this.state?.unlockedFeatures?.includes('embezzlement_slider')) {
+        embContainer.classList.remove('hidden');
+      } else {
+        embContainer.classList.add('hidden');
+        const embSelect = document.getElementById('embezzlement');
+        if (embSelect) embSelect.value = "0";
+      }
     }
 
     this._updateHUD();
@@ -407,6 +459,15 @@ export class Game {
     if (auditGauge) {
       auditGauge.style.width = `${audit}%`;
       auditGauge.className = `gauge-fill ${audit > 70 ? 'danger-zone' : audit > 45 ? 'warning-zone' : 'good-zone'}`;
+    }
+
+    const auditEl = document.getElementById('hud-audit');
+    if (auditEl) {
+      if (this.state?.unlockedFeatures?.includes('embezzlement_slider')) {
+        auditEl.classList.remove('hidden');
+      } else {
+        auditEl.classList.add('hidden');
+      }
     }
 
     const wealthEl = document.getElementById('wealth-value');
@@ -522,6 +583,10 @@ export class Game {
       this._updateHUD();
       const eventModal = document.getElementById('event-modal');
       if (eventModal) this._closeModal(eventModal);
+
+      if (result.shows_training_module) {
+        this._showTrainingModule(result.shows_training_module);
+      }
     } catch (e) {
       this._showToast('Fehler bei Event-Entscheidung: ' + e.message, 'error');
     }
@@ -909,12 +974,7 @@ export class Game {
 
     nextBtn.onclick = () => {
       pageIndex++;
-      if (pageIndex >= mod.pages.length) {
-        this._closeModal(modal);
-        return;
-      }
-      contentEl.innerHTML = page.text + (page.image ? `<br><br><em style="color:#888;">[Bild: ${page.image} – in assets/training/]</em>` : '');
-      nextBtn.textContent = pageIndex < mod.pages.length - 1 ? 'Weiter' : 'Modul abschließen';
+      showPage();
     };
 
     showPage();

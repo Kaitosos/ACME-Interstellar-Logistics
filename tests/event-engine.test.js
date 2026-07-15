@@ -6,6 +6,7 @@
 import { EventEngine } from '../src/events/EventEngine.js';
 import { EventRegistry } from '../src/events/EventRegistry.js';
 import { EventGenerator } from '../src/events/EventGenerator.js';
+import { CandidateCollector } from '../src/events/CandidateCollector.js';
 import { generateMockEvents } from './event-fixtures.js';
 
 // Einfacher Assert-Helper (wie im restlichen Test-Suite verwendet)
@@ -421,6 +422,131 @@ function testJsonTemplateLoadingAndIntegration(t) {
   });
 }
 
+function testTutorialOnboardingFlow(t) {
+  t.test('EventEngine: Evaluiert Tutorial trigger_conditions (round_min/max, story_tag_not_exists) korrekt', () => {
+    const mockState = {
+      round: 2,
+      storyTags: new Set(['tag_a']),
+      hasStoryTag: (tag) => mockState.storyTags.has(tag)
+    };
+
+    const mockConfig = { get: () => ({ entries: [], templates: [] }) };
+    const engine = new EventEngine(mockState, mockConfig, { next: () => 0.5 }, { emit: () => {} });
+
+    // Test round_min
+    assert.ok(engine._evaluateCondition({ round_min: 1 }), 'round_min condition met');
+    assert.ok(!engine._evaluateCondition({ round_min: 3 }), 'round_min condition not met');
+
+    // Test round_max
+    assert.ok(engine._evaluateCondition({ round_max: 3 }), 'round_max condition met');
+    assert.ok(!engine._evaluateCondition({ round_max: 1 }), 'round_max condition not met');
+
+    // Test story_tag_not_exists
+    assert.ok(engine._evaluateCondition({ story_tag_not_exists: 'tag_b' }), 'story_tag_not_exists tag_b met');
+    assert.ok(!engine._evaluateCondition({ story_tag_not_exists: 'tag_a' }), 'story_tag_not_exists tag_a not met');
+  });
+
+  t.test('EventEngine: Skip in Senior-Mode und Priority-Sorting funktionieren', () => {
+    const mockState = {
+      round: 1,
+      storyTags: new Set(),
+      hasStoryTag: () => false,
+      tradeRoutes: [],
+      activeEvents: [],
+      seniorMode: true
+    };
+
+    const mockEvents = [
+      {
+        id: 't1',
+        title: 'Tutorial 1',
+        category: 'tutorial',
+        trigger_conditions: { round_min: 1 },
+        tutorial_properties: { priority: 10, skip_in_senior_mode: true }
+      },
+      {
+        id: 't2',
+        title: 'Tutorial 2',
+        category: 'tutorial',
+        trigger_conditions: { round_min: 1 },
+        tutorial_properties: { priority: 90, skip_in_senior_mode: false }
+      },
+      {
+        id: 'normal_ev',
+        title: 'Normal Event',
+        trigger_conditions: { round_min: 1 },
+        tutorial_properties: { priority: 5 }
+      }
+    ];
+
+    const mockConfig = { get: () => ({ entries: mockEvents, templates: [] }) };
+    const engine = new EventEngine(mockState, mockConfig, { next: () => 0.5 }, { emit: () => {} });
+
+    const active = engine.checkTriggers();
+
+    // Since seniorMode is true, t1 should be skipped.
+    // t2 has priority 90, normal_ev has priority 5. So t2 must be sorted first!
+    assert.ok(!active.some(e => e.id === 't1'), 't1 was skipped in senior mode');
+    assert.ok(active.some(e => e.id === 't2'), 't2 was not skipped');
+    assert.ok(active.some(e => e.id === 'normal_ev'), 'normal_ev was not skipped');
+    assert.equal(active[0].id, 't2', 't2 has higher priority so it is first');
+  });
+
+  t.test('CandidateCollector: Global/Tutorial events werden korrekt gesammelt', () => {
+    const mockState = { storyTags: [], tradeRoutes: [] };
+    const mockRegistry = {
+      getAll: () => [
+        { id: 'tut_ev', category: 'tutorial', trigger_conditions: {} },
+        { id: 'global_ev', trigger_conditions: { round_min: 2 } },
+        { id: 'planet_ev', trigger_conditions: { planet_id: 'mars' } }
+      ]
+    };
+
+    const collector = new CandidateCollector(mockRegistry, mockState);
+    collector.addFromGlobalsAndTutorials();
+
+    const ids = collector.getUniqueEventIds();
+    assert.ok(ids.includes('tut_ev'), 'tut_ev collected');
+    assert.ok(ids.includes('global_ev'), 'global_ev collected');
+    assert.ok(!ids.includes('planet_ev'), 'planet_ev skipped (has planet_id index condition)');
+  });
+
+  t.test('EventEngine: executeEvent verarbeitet tutorial_properties', () => {
+    const mockState = {
+      unlockedFeatures: [],
+      storyTags: new Set(),
+      addStoryTag: (tag) => mockState.storyTags.add(tag),
+      hasStoryTag: (tag) => mockState.storyTags.has(tag),
+      activeEvents: []
+    };
+
+    const mockConfig = {
+      get: () => ({
+        entries: [
+          {
+            id: 'tut_exec_ev',
+            title: 'Tut Exec',
+            options: [{ id: 'ok', label: 'OK' }],
+            tutorial_properties: {
+              unlocks_feature: 'feat_xyz',
+              completion_tag: 'comp_tag_abc',
+              shows_training_module: 'mod_123'
+            }
+          }
+        ],
+        templates: []
+      })
+    };
+
+    const engine = new EventEngine(mockState, mockConfig, { next: () => 0.5 }, { emit: () => {} });
+    const result = engine.executeEvent('tut_exec_ev', 'ok');
+
+    assert.ok(mockState.unlockedFeatures.includes('feat_xyz'), 'unlocks_feature was processed');
+    assert.ok(mockState.storyTags.has('comp_tag_abc'), 'completion_tag was added as a story tag');
+    assert.equal(result.shows_training_module, 'mod_123', 'shows_training_module was returned in the result');
+  });
+}
+
 // ========================================================
 // Test Runner Export (für run-all-tests.js)
 // ========================================================
@@ -451,6 +577,7 @@ export function runTests() {
   testJsonTemplateLoadingAndIntegration(t);
   testEventScalabilityIndexes(t);
   testExecuteEvent(t);
+  testTutorialOnboardingFlow(t);
 
   return results;
 }

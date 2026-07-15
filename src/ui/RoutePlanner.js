@@ -145,12 +145,21 @@ export class RoutePlanner {
       const proj = calculate(tempRoute);
       const shipCount = selectedShipIds.length;
 
-      this.previewEl.innerHTML = `
-        <strong>${shipCount} Schiff(e) ausgewählt</strong><br>
-        Erwarteter Firmen-Profit: <span style="color:#00d68f">${proj.companyProfit.toLocaleString()} Cr</span><br>
-        Persönlicher Gewinn (${emb}%): <span style="color:#ff9f1c">${proj.personalProfit.toLocaleString()} Cr</span><br>
-        Audit-Risiko ↑: <span style="color:#ff3b5c">+${proj.auditRiskIncrease}</span> &nbsp; Erfolgschance: ${(proj.successChance * 100).toFixed(0)}%
-      `;
+      const hasEmbezzlement = window.game?.state?.unlockedFeatures?.includes('embezzlement_slider');
+      if (hasEmbezzlement) {
+        this.previewEl.innerHTML = `
+          <strong>${shipCount} Schiff(e) ausgewählt</strong><br>
+          Erwarteter Firmen-Profit: <span style="color:#00d68f">${proj.companyProfit.toLocaleString()} Cr</span><br>
+          Persönlicher Gewinn (${emb}%): <span style="color:#ff9f1c">${proj.personalProfit.toLocaleString()} Cr</span><br>
+          Audit-Risiko ↑: <span style="color:#ff3b5c">+${proj.auditRiskIncrease}</span> &nbsp; Erfolgschance: ${(proj.successChance * 100).toFixed(0)}%
+        `;
+      } else {
+        this.previewEl.innerHTML = `
+          <strong>${shipCount} Schiff(e) ausgewählt</strong><br>
+          Erwarteter Firmen-Profit: <span style="color:#00d68f">${proj.companyProfit.toLocaleString()} Cr</span><br>
+          Erfolgschance: ${(proj.successChance * 100).toFixed(0)}%
+        `;
+      }
     } catch (e) {
       this.previewEl.innerHTML = 'Vorschau nicht verfügbar.';
     }
