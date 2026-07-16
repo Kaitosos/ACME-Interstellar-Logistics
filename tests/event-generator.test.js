@@ -206,7 +206,7 @@ describe('EventGenerator – Template Engine (Issue #108)', () => {
         },
         {
           id: 'cond_test_blocked',
-          conditions: { blackmarketAccess: false },
+          conditions: { storyTag: 'nonexistent_tag' },
           title: 'Should not appear'
         }
       ];

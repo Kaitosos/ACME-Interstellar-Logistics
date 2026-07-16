@@ -94,6 +94,20 @@ export class CandidateCollector {
   }
 
   /**
+   * Fügt globale und Tutorial-Events hinzu, die keine restriktiven Indizes benötigen.
+   */
+  addFromGlobalsAndTutorials() {
+    if (typeof this.registry.getAll === 'function') {
+      for (const ev of this.registry.getAll()) {
+        const conds = ev.trigger_conditions || {};
+        if (ev.category === 'tutorial' || (!conds.planet_id && !conds.rival_exists && !conds.story_tag_exists)) {
+          this._candidateIds.add(ev.id);
+        }
+      }
+    }
+  }
+
+  /**
    * Gibt alle gesammelten eindeutigen Event-IDs zurück.
    * @returns {string[]}
    */

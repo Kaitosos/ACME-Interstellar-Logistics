@@ -11,7 +11,7 @@
       "starting_ships": ["rusty_freighter"],
       "starting_routes": [],
       "faction_relations": {},
-      "unlocked_features": ["embezzlement_slider"],
+      "unlocked_features": [],
       "blackmarket_access": false,
       "initial_story_tags": [],
       "senior_mode_override": {
