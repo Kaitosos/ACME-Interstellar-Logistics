@@ -75,11 +75,21 @@ export class Game {
       this.state.universe = this._createMinimalUniverse();
     }
 
+    if (!Array.isArray(this.state.unlockedFeatures)) {
+      this.state.unlockedFeatures = [];
+    }
+
     this._applyStartingPath('fast_climber');
 
     this.gameLoop.npcManager.generateStartingNPCs(3);
 
-    this.state.unlockedFeatures = ['embezzlement_slider'];
+    // Onboarding-Feedback: Auf Feature-Unlock aus Tutorial-Events reagieren
+    this.eventBus.on('onboarding:featureUnlocked', (data) => {
+      if (data && data.feature) {
+        this._showToast(`Neues Feature freigeschaltet: ${data.feature}`, 'success', 3500);
+        this.renderAll(); // Aktualisiert sofort das NPC-Panel, den Embezzlement-Slider und das Audit-HUD
+      }
+    });
 
     // FIX (Review): RoutePlanner + StarMap VOR Event-Delegation erzeugen
     const canvas = document.getElementById('starmap');
