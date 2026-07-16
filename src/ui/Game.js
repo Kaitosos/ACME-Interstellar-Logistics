@@ -424,7 +424,7 @@ export class Game {
     if (!container) return;
     container.innerHTML = '';
 
-    const hasSeduce = this.state.unlockedFeatures.includes('seduce_action');
+    const hasSeduce = this.state?.unlockedFeatures?.includes('seduce_action');
 
     this.state.npcs.forEach(npc => {
       const el = document.createElement('div');
@@ -757,11 +757,6 @@ export class Game {
   _endRound() {
     const result = this.gameLoop.endPhase3();
     this._showToast(`Runde ${this.state.round} abgeschlossen. Profit: ${result.financialResults.reduce((s,r)=>s+(r.profit||0),0)} Cr`, 'info');
-
-    if (this.state.pendingTrainingModule) {
-      this._showTrainingModule(this.state.pendingTrainingModule);
-      this.state.pendingTrainingModule = null;
-    }
 
     if (result.gameOver?.isOver) {
       setTimeout(() => this._showGameOver(result.gameOver.reason), 800);
